@@ -158,6 +158,8 @@ func _on_btn_start_combat_pressed():
 	]
 	combat_log_label.text = "La batalla ha comenzado...\n"
 	btn_next_round.disabled = false
+	btn_start_combat.disabled = true
+	GameManager.combat_in_progress = true
 
 func _on_btn_next_round_pressed():
 	if current_combat_allies.is_empty() or current_combat_enemies.is_empty():
@@ -181,6 +183,8 @@ func _on_btn_next_round_pressed():
 	
 	if round_result["finished"]:
 		btn_next_round.disabled = true
+		btn_start_combat.disabled = false
+		GameManager.combat_in_progress = false
 		combat_status_label.text = "Fin del encuentro. Ganador: %s" % round_result["winner"]
 		GameManager.log_event("COMBAT", "Fin de escaramuza. Ganador: %s." % round_result["winner"])
 		if round_result["winner"] == "Tu Escuadra":

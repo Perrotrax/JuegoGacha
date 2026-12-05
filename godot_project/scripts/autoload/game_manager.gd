@@ -9,6 +9,7 @@ var roster: Array = []
 var aether_energy: int = 150
 var hospital_beds_max: int = 4
 var logs: Array = []
+var combat_in_progress: bool = false
 
 var gacha_system: GachaSystem
 var combat_system: CombatSystem
@@ -75,6 +76,9 @@ func recruit(catalyst_bonus: float = 0.0) -> Unit:
 	return unit
 
 func advance_cycle():
+	if combat_in_progress:
+		log_event("SANCTUARY", "No puedes avanzar el ciclo durante una escaramuza.")
+		return
 	# Generar Éter
 	var gained_aether = randi_range(15, 30)
 	aether_energy += gained_aether
@@ -127,6 +131,9 @@ func admit_to_hospital(unit: Unit) -> bool:
 		return false
 
 func fast_heal_hospital(unit: Unit) -> bool:
+	if combat_in_progress:
+		log_event("HOSPITAL", "No se pueden aplicar tratamientos durante una escaramuza.")
+		return false
 	if aether_energy >= 30 and unit.status == "HOSPITALIZED":
 		aether_energy -= 30
 		aether_changed.emit(aether_energy)
