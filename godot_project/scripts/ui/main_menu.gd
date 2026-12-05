@@ -223,6 +223,9 @@ func _on_unit_option_selected(index: int):
 
 func _on_unit_selected_for_eval(unit: Unit):
 	tab_container.current_tab = 4 # Tab de Evaluación
+	var index = GameManager.roster.find(unit)
+	if index >= 0:
+		eval_unit_option.select(index)
 	_show_unit_eval(unit)
 
 func _show_unit_eval(unit: Unit):

@@ -13,6 +13,15 @@ signal unit_selected(unit: Unit)
 
 var current_unit: Unit = null
 
+func _ready():
+	_ignore_mouse_recursive(self)
+
+func _ignore_mouse_recursive(node: Node):
+	for child in node.get_children():
+		if child is Control:
+			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ignore_mouse_recursive(child)
+
 func setup(unit: Unit):
 	current_unit = unit
 	name_label.text = unit.name
