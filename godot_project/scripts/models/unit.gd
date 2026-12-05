@@ -119,12 +119,12 @@ func gain_ldr_xp(amount: float) -> int:
 		ldr_xp = 0.0
 	return gained
 
-func scale_stats(ratio: float) -> void:
+func set_base_stats(new_max_hp: int, new_atk: int, new_def: int) -> void:
 	var hp_ratio = float(current_hp) / float(maxi(1, max_hp))
-	max_hp = int(max_hp * ratio)
+	max_hp = new_max_hp
 	current_hp = int(max_hp * hp_ratio)
-	atk = int(atk * ratio)
-	def_stat = int(def_stat * ratio)
+	atk = new_atk
+	def_stat = new_def
 
 func get_ldr_cap_text() -> String:
 	return str(ldr_cap) if profile_revealed else "??"

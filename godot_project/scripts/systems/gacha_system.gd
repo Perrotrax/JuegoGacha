@@ -99,9 +99,13 @@ func promote(unit: Unit) -> String:
 
 func _change_rarity(unit: Unit, new_rarity: String) -> void:
 	var rarities: Dictionary = unit_templates.get("rarity_multipliers", {})
-	var old_mult = float(rarities.get(unit.rarity, {}).get("stat_mult", 1.0))
-	var new_mult = float(rarities.get(new_rarity, {}).get("stat_mult", 1.0))
-	unit.scale_stats(new_mult / old_mult)
+	var class_data: Dictionary = unit_templates.get("classes", {}).get(unit.unit_class, {})
+	var mult = float(rarities.get(new_rarity, {}).get("stat_mult", 1.0))
+	unit.set_base_stats(
+		int(class_data.get("base_hp", 100) * mult),
+		int(class_data.get("base_atk", 15) * mult),
+		int(class_data.get("base_def", 10) * mult)
+	)
 	unit.rarity = new_rarity
 
 func _roll_weighted_rarity(rarities: Dictionary) -> String:
