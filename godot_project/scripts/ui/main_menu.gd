@@ -65,9 +65,12 @@ func _on_aether_changed(new_amount: int):
 	aether_label.text = "Éter: %d" % new_amount
 
 func _on_roster_updated():
-	var total = GameManager.roster.size()
+	var fallen = GameManager.roster.filter(func(u): return u.status == "DEAD").size()
+	var alive = GameManager.roster.size() - fallen
 	var active = GameManager.get_active_combat_units().size()
-	units_count_label.text = "Tropas: %d (%d listas)" % [total, active]
+	units_count_label.text = "Tropas: %d (%d listas)" % [alive, active]
+	if fallen > 0:
+		units_count_label.text += " | Caídos: %d" % fallen
 	
 	# Repoblar Santuario
 	for child in sanctuary_grid.get_children():
