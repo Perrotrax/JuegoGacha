@@ -5,7 +5,8 @@ signal attack_occurred(action_info: Dictionary)
 signal unit_fallen(unit: Unit, fate: String)
 signal combat_finished(winner: String, details: Dictionary)
 
-var permadeath_enabled: bool = false # Si es seguro (simulador) o modo hardcore
+# false = Modo Offline (0% permadeath), true = Modo Online (100% permadeath)
+var permadeath_enabled: bool = false
 
 func simulate_round(squad_a: Array, squad_b: Array) -> Dictionary:
 	var active_a = squad_a.filter(func(u): return u.is_combat_ready())
@@ -39,13 +40,15 @@ func simulate_round(squad_a: Array, squad_b: Array) -> Dictionary:
 			break
 			
 		var defender: Unit = valid_opponents[randi() % valid_opponents.size()]
-		var raw_dmg = int(attacker.atk * randf_range(0.85, 1.15))
+		var raw_dmg = int(attacker.get_effective_atk() * randf_range(0.85, 1.15))
 		var dealt = defender.take_damage(raw_dmg)
 		
 		var log_entry = {
 			"attacker": attacker.name,
+			"attacker_ref": attacker,
 			"team": team,
 			"defender": defender.name,
+			"defender_ref": defender,
 			"damage": dealt,
 			"defender_hp": defender.current_hp,
 			"fatal": false,
@@ -54,7 +57,8 @@ func simulate_round(squad_a: Array, squad_b: Array) -> Dictionary:
 		
 		if defender.current_hp == 0:
 			log_entry["fatal"] = true
-			var fate = _resolve_fatality(defender)
+			var defender_squad = squad_b if team == "A" else squad_a
+			var fate = _resolve_fatality(defender, team == "B", defender_squad)
 			log_entry["fate"] = fate
 			unit_fallen.emit(defender, fate)
 			
@@ -87,19 +91,25 @@ func simulate_round(squad_a: Array, squad_b: Array) -> Dictionary:
 		
 	return result
 
-func _resolve_fatality(unit: Unit) -> String:
-	if not permadeath_enabled:
-		unit.mark_incapacitated("SEVERE")
-		return "HOSPITAL"
-	
-	# Cálculo de probabilidad de sobrevivir con herida crítica vs muerte definitiva
-	var base_survival: float = 0.50
-	var ldr_bonus: float = (float(unit.ldr) / 100.0) * 0.20
-	var total_chance: float = clampf(base_survival + ldr_bonus, 0.05, 0.95)
-	
-	if randf() < total_chance:
-		unit.mark_incapacitated("SEVERE")
-		return "HOSPITAL"
-	else:
+# Devuelve: MILD, SEVERE, TRAUMA, PERMADEATH o DEFEATED (hostiles)
+func _resolve_fatality(unit: Unit, is_ally: bool, own_squad: Array) -> String:
+	if not is_ally:
 		unit.mark_dead()
-		return "PERMADEATH"
+		return "DEFEATED"
+	
+	if permadeath_enabled:
+		# Un Mariscal Absoluto (LDR 90+) en la escuadra elimina el riesgo de permadeath
+		var has_marshal = own_squad.any(func(u): return u.status != "DEAD" and u.ldr >= 90)
+		if not has_marshal:
+			unit.mark_dead()
+			return "PERMADEATH"
+	
+	var roll = randf()
+	if roll < 0.40:
+		unit.apply_mild_injury()
+		return "MILD"
+	elif roll < 0.85:
+		unit.mark_incapacitated("SEVERE")
+		return "SEVERE"
+	unit.mark_incapacitated("TRAUMA")
+	return "TRAUMA"

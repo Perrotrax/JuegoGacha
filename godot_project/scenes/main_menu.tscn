@@ -75,6 +75,11 @@ theme_override_colors/font_color = Color(1, 0.7, 0.3, 1)
 theme_override_font_sizes/font_size = 13
 text = "Hospital: 0/4"
 
+[node name="ModeToggle" type="CheckButton" parent="MainContainer/TopBar/Margin/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Modo Offline (Seguro)"
+
 [node name="BtnAdvanceCycle" type="Button" parent="MainContainer/TopBar/Margin/HBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
@@ -123,7 +128,7 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.75, 0.85, 1)
 theme_override_font_sizes/font_size = 13
-text = "Invoca nuevos guerreros a tu Santuario. Tasa de anomalía latente UR: 0.01% (o potenciada por catalizador)."
+text = "Invoca nuevos guerreros a tu Santuario (N/R/SR/SSR). Las UR solo surgen por Anomalía del Sistema: 0.001% cuando una tropa N realiza una hazaña."
 horizontal_alignment = 1
 
 [node name="Buttons" type="HBoxContainer" parent="MainContainer/TabContainer/Reclutar/VBox"]
@@ -135,11 +140,6 @@ theme_override_constants/separation = 24
 custom_minimum_size = Vector2(200, 48)
 layout_mode = 2
 text = "Invocar x1 (50 Éter)"
-
-[node name="BtnRecruitCatalyst" type="Button" parent="MainContainer/TabContainer/Reclutar/VBox/Buttons"]
-custom_minimum_size = Vector2(240, 48)
-layout_mode = 2
-text = "Invocar con Catalizador (+5% UR)"
 
 [node name="ResultCard" type="PanelContainer" parent="MainContainer/TabContainer/Reclutar/VBox"]
 visible = false
@@ -284,6 +284,10 @@ text = "Seleccionar Unidad:"
 custom_minimum_size = Vector2(250, 0)
 layout_mode = 2
 
+[node name="BtnAnalyze" type="Button" parent="MainContainer/TabContainer/Evaluacion/VBox/TopSelect"]
+layout_mode = 2
+text = "Analizar perfil genético (10 Éter)"
+
 [node name="Details" type="PanelContainer" parent="MainContainer/TabContainer/Evaluacion/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
@@ -338,7 +342,8 @@ wrap_mode = 1
 
 [connection signal="pressed" from="MainContainer/TopBar/Margin/HBox/BtnAdvanceCycle" to="." method="_on_btn_advance_cycle_pressed"]
 [connection signal="pressed" from="MainContainer/TabContainer/Reclutar/VBox/Buttons/BtnRecruit" to="." method="_on_btn_recruit_pressed"]
-[connection signal="pressed" from="MainContainer/TabContainer/Reclutar/VBox/Buttons/BtnRecruitCatalyst" to="." method="_on_btn_recruit_catalyst_pressed"]
 [connection signal="pressed" from="MainContainer/TabContainer/Escaramuza/VBox/Actions/BtnStartCombat" to="." method="_on_btn_start_combat_pressed"]
 [connection signal="pressed" from="MainContainer/TabContainer/Escaramuza/VBox/Actions/BtnNextRound" to="." method="_on_btn_next_round_pressed"]
 [connection signal="item_selected" from="MainContainer/TabContainer/Evaluacion/VBox/TopSelect/UnitOptionButton" to="." method="_on_unit_option_selected"]
+[connection signal="toggled" from="MainContainer/TopBar/Margin/HBox/ModeToggle" to="." method="_on_mode_toggle_toggled"]
+[connection signal="pressed" from="MainContainer/TabContainer/Evaluacion/VBox/TopSelect/BtnAnalyze" to="." method="_on_btn_analyze_pressed"]

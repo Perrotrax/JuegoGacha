@@ -4,12 +4,16 @@ signal roster_updated
 signal aether_changed(new_amount: int)
 signal log_added(category: String, message: String)
 signal hospital_updated
+signal mode_changed(online: bool)
+
+const PROFILE_ANALYSIS_COST: int = 10
 
 var roster: Array = []
 var aether_energy: int = 150
 var hospital_beds_max: int = 4
 var logs: Array = []
 var combat_in_progress: bool = false
+var online_mode: bool = false
 
 var gacha_system: GachaSystem
 var combat_system: CombatSystem
@@ -27,7 +31,7 @@ func _ready():
 	gacha_system = GachaSystem.new(unit_templates, traits_catalog)
 	combat_system = CombatSystem.new()
 	_initialize_starter_squad()
-	log_event("SYSTEM", "Santuario inicializado en Godot Engine.")
+	log_event("SYSTEM", "Santuario inicializado en Godot Engine. Modo Offline: sin permadeath.")
 
 func _load_database():
 	unit_templates = _load_json("res://data/unit_templates.json")
@@ -59,7 +63,20 @@ func _initialize_starter_squad():
 	log_event("SANCTUARY", "%s fue acuartelado en el Santuario." % u2.name)
 	roster_updated.emit()
 
-func recruit(catalyst_bonus: float = 0.0) -> Unit:
+func set_online_mode(enabled: bool) -> bool:
+	if combat_in_progress:
+		log_event("SYSTEM", "No puedes cambiar de modo durante una escaramuza.")
+		return false
+	online_mode = enabled
+	combat_system.permadeath_enabled = enabled
+	if enabled:
+		log_event("SYSTEM", "MODO ONLINE activado: permadeath 100%. Las tropas caídas se pierden para siempre.")
+	else:
+		log_event("SYSTEM", "Modo Offline activado: sin permadeath. Las tropas caídas vuelven heridas.")
+	mode_changed.emit(online_mode)
+	return true
+
+func recruit() -> Unit:
 	if aether_energy < 50:
 		log_event("GACHA", "Éter insuficiente para invocar (requiere 50).")
 		return null
@@ -67,13 +84,29 @@ func recruit(catalyst_bonus: float = 0.0) -> Unit:
 	aether_energy -= 50
 	aether_changed.emit(aether_energy)
 	
-	var unit = gacha_system.recruit_unit("", catalyst_bonus)
+	var unit = gacha_system.recruit_unit("")
 	roster.append(unit)
-	log_event("GACHA", "¡Nueva invocación: %s [%s %s] con LDR %d/%d!" % [
-		unit.name, unit.rarity, unit.unit_class.capitalize(), unit.ldr, unit.ldr_cap
+	log_event("GACHA", "¡Nueva invocación: %s [%s %s] con LDR %d/??!" % [
+		unit.name, unit.rarity, unit.unit_class.capitalize(), unit.ldr
 	])
 	roster_updated.emit()
 	return unit
+
+func reveal_profile(unit: Unit) -> bool:
+	if unit.profile_revealed:
+		return false
+	if aether_energy < PROFILE_ANALYSIS_COST:
+		log_event("EVALUATION", "Éter insuficiente para analizar el perfil (requiere %d)." % PROFILE_ANALYSIS_COST)
+		return false
+	aether_energy -= PROFILE_ANALYSIS_COST
+	aether_changed.emit(aether_energy)
+	unit.profile_revealed = true
+	var trait_names = unit.traits.map(func(t): return t.get("name", "Rasgo"))
+	log_event("EVALUATION", "Perfil de %s analizado: LDR Cap %d. Rasgos: %s." % [
+		unit.name, unit.ldr_cap, ", ".join(trait_names) if not trait_names.is_empty() else "ninguno"
+	])
+	roster_updated.emit()
+	return true
 
 func advance_cycle():
 	if combat_in_progress:
@@ -85,57 +118,46 @@ func advance_cycle():
 	aether_changed.emit(aether_energy)
 	log_event("SANCTUARY", "Ciclo avanzado (+%d Éter). Éter total: %d." % [gained_aether, aether_energy])
 	
-	# Descanso: las unidades activas recuperan HP
 	for u in roster:
-		if u.status == "ACTIVE" and u.current_hp < u.max_hp:
+		if u.status != "ACTIVE":
+			continue
+		# Descanso y comida: recuperan HP
+		if u.current_hp < u.max_hp:
 			u.heal(int(u.max_hp * 0.25))
-
-	# Entrenar unidades activas en LDR
-	for u in roster:
-		if u.status == "ACTIVE" and u.ldr < u.ldr_cap:
-			if randf() < 0.65:
-				u.modify_ldr(1)
-				log_event("SANCTUARY", "%s mejoró su LDR (+1) -> %d/%d." % [u.name, u.ldr, u.ldr_cap])
-	
-	# Procesar hospital
-	var discharged_any = false
-	for u in roster:
-		if u.status == "HOSPITALIZED":
+		# Herida Leve: la reducción de atributos se disipa con el tiempo
+		if u.injury_severity == "MILD":
 			u.recovery_cycles -= 1
 			if u.recovery_cycles <= 0:
-				u.status = "ACTIVE"
-				u.current_hp = int(u.max_hp * 0.75)
 				u.injury_severity = "NONE"
-				log_event("HOSPITAL", "%s ha recibido el alta médica y vuelve al servicio activo." % u.name)
-				discharged_any = true
+				log_event("SANCTUARY", "%s se recuperó de su herida leve." % u.name)
+		# Entrenamiento de mando (patrullas / academia)
+		var gained = u.gain_ldr_xp(randf_range(0.4, 0.9))
+		if gained > 0:
+			log_event("SANCTUARY", "%s mejoró su LDR (+%d) -> %d/%s." % [u.name, gained, u.ldr, u.get_ldr_cap_text()])
+	
+	# Procesar hospital: solo los pacientes con camilla avanzan su recuperación
+	var patients = get_hospitalized_units()
+	for i in range(mini(patients.size(), hospital_beds_max)):
+		var u: Unit = patients[i]
+		u.recovery_cycles -= 1
+		if u.recovery_cycles <= 0:
+			u.status = "ACTIVE"
+			u.current_hp = int(u.max_hp * 0.75)
+			u.injury_severity = "NONE"
+			log_event("HOSPITAL", "%s ha recibido el alta médica y vuelve al servicio activo." % u.name)
+	if patients.size() > hospital_beds_max:
+		log_event("HOSPITAL", "%d herido(s) esperan en el pasillo sin camilla." % (patients.size() - hospital_beds_max))
 				
 	hospital_updated.emit()
 	roster_updated.emit()
-
-func grant_victory_reward():
-	var reward = randi_range(30, 50)
-	aether_energy += reward
-	aether_changed.emit(aether_energy)
-	log_event("COMBAT", "¡Victoria! Botín obtenido: +%d Éter." % reward)
-
-func admit_to_hospital(unit: Unit) -> bool:
-	var hospitalized_count = get_hospitalized_units().size()
-	if hospitalized_count < hospital_beds_max:
-		unit.mark_incapacitated("SEVERE")
-		log_event("HOSPITAL", "%s ingresó a camilla de cuidados intensivos." % unit.name)
-		hospital_updated.emit()
-		roster_updated.emit()
-		return true
-	else:
-		log_event("HOSPITAL", "¡Hospital colapsado! No hay camillas libres para %s." % unit.name)
-		return false
 
 func fast_heal_hospital(unit: Unit) -> bool:
 	if combat_in_progress:
 		log_event("HOSPITAL", "No se pueden aplicar tratamientos durante una escaramuza.")
 		return false
-	if aether_energy >= 30 and unit.status == "HOSPITALIZED":
-		aether_energy -= 30
+	var cost = unit.get_fast_heal_cost()
+	if aether_energy >= cost and unit.status == "HOSPITALIZED":
+		aether_energy -= cost
 		aether_changed.emit(aether_energy)
 		unit.status = "ACTIVE"
 		unit.current_hp = unit.max_hp
@@ -146,6 +168,50 @@ func fast_heal_hospital(unit: Unit) -> bool:
 		roster_updated.emit()
 		return true
 	return false
+
+func finish_skirmish(allies: Array, combat_log: Array, winner: String):
+	combat_in_progress = false
+	log_event("COMBAT", "Fin de escaramuza. Ganador: %s." % winner)
+	if winner == "Tu Escuadra":
+		var reward = randi_range(30, 50)
+		aether_energy += reward
+		aether_changed.emit(aether_energy)
+		log_event("COMBAT", "¡Victoria! Botín obtenido: +%d Éter." % reward)
+		_process_feats(allies, combat_log)
+	
+	for u in allies:
+		if u.status == "DEAD":
+			log_event("COMBAT", "%s ha muerto definitivamente (permadeath)." % u.name)
+		elif u.is_combat_ready():
+			var gained = u.gain_ldr_xp(1.0)
+			if gained > 0:
+				log_event("COMBAT", "%s ganó experiencia de mando en combate (+%d LDR)." % [u.name, gained])
+	
+	hospital_updated.emit()
+	roster_updated.emit()
+
+# Hazañas: sobrevivir solo contra la oleada o derribar a un enemigo de 2+ rangos superiores
+func _process_feats(allies: Array, combat_log: Array):
+	var feats: Dictionary = {}
+	var standing = allies.filter(func(u): return u.is_combat_ready())
+	if allies.size() >= 2 and standing.size() == 1:
+		feats[standing[0]] = "sobrevivió solo contra la oleada"
+	for entry in combat_log:
+		if entry["team"] != "A" or not entry["fatal"]:
+			continue
+		var attacker: Unit = entry["attacker_ref"]
+		var defender: Unit = entry["defender_ref"]
+		if attacker.status != "DEAD" and defender.rarity_rank() - attacker.rarity_rank() >= 2:
+			feats[attacker] = "derribó a %s (%s)" % [defender.name, defender.rarity]
+	
+	for unit in feats.keys():
+		log_event("FEAT", "¡Hazaña! %s %s." % [unit.name, feats[unit]])
+		if gacha_system.try_anomaly(unit):
+			log_event("FEAT", "¡ANOMALÍA DEL SISTEMA! %s rompió la matriz y se transformó en un ser UR." % unit.name)
+			continue
+		var new_rarity = gacha_system.promote(unit)
+		if new_rarity != "":
+			log_event("FEAT", "%s fue promovido a rango %s." % [unit.name, new_rarity])
 
 func get_active_combat_units() -> Array:
 	return roster.filter(func(u): return u.is_combat_ready())
