@@ -177,7 +177,7 @@ func finish_skirmish(allies: Array, combat_log: Array, winner: String):
 		aether_energy += reward
 		aether_changed.emit(aether_energy)
 		log_event("COMBAT", "¡Victoria! Botín obtenido: +%d Éter." % reward)
-		_process_feats(allies, combat_log)
+	_process_feats(allies, combat_log, winner == "Tu Escuadra")
 	
 	for u in allies:
 		if u.status == "DEAD":
@@ -190,11 +190,12 @@ func finish_skirmish(allies: Array, combat_log: Array, winner: String):
 	hospital_updated.emit()
 	roster_updated.emit()
 
-# Hazañas: sobrevivir solo contra la oleada o derribar a un enemigo de 2+ rangos superiores
-func _process_feats(allies: Array, combat_log: Array):
+# Hazañas: derribar a un enemigo de 2+ rangos superiores (gane o pierda la escuadra)
+# o, en una victoria, ser el último en pie
+func _process_feats(allies: Array, combat_log: Array, victory: bool):
 	var feats: Dictionary = {}
 	var standing = allies.filter(func(u): return u.is_combat_ready())
-	if allies.size() >= 2 and standing.size() == 1:
+	if victory and allies.size() >= 2 and standing.size() == 1:
 		feats[standing[0]] = "sobrevivió solo contra la oleada"
 	for entry in combat_log:
 		if entry["team"] != "A" or not entry["fatal"]:
