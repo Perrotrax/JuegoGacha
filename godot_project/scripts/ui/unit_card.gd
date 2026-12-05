@@ -40,14 +40,14 @@ func setup(unit: Unit):
 	match unit.status:
 		"ACTIVE":
 			if unit.injury_severity == "MILD":
-				status_badge.text = "[HERIDA LEVE: %d ciclos]" % unit.recovery_cycles
+				status_badge.text = "[HERIDA LEVE: %s]" % unit.get_recovery_text()
 				status_badge.modulate = Color(1.0, 0.85, 0.3)
 			else:
-				status_badge.text = "[ACTIVO]"
+				status_badge.text = "[%s]" % ("ACTIVO" if unit.assignment == "NONE" else Unit.ASSIGNMENTS[unit.assignment].to_upper())
 				status_badge.modulate = Color(0.3, 0.9, 0.4)
 		"HOSPITALIZED":
 			var label = "TRAUMA" if unit.injury_severity == "TRAUMA" else "HOSPITAL"
-			status_badge.text = "[%s: %d ciclos]" % [label, unit.recovery_cycles]
+			status_badge.text = "[%s: %s]" % [label, unit.get_recovery_text()]
 			status_badge.modulate = Color(1.0, 0.6, 0.2)
 		"DEAD":
 			status_badge.text = "[CAÍDO]"

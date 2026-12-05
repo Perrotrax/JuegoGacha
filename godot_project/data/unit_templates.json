@@ -93,7 +93,7 @@
     "N": {
       "stat_mult": 1.0,
       "max_traits": 1,
-      "pull_rate": 0.60
+      "pull_rate": 0.63
     },
     "R": {
       "stat_mult": 1.25,
@@ -108,7 +108,7 @@
     "SSR": {
       "stat_mult": 2.0,
       "max_traits": 4,
-      "pull_rate": 0.03
+      "pull_rate": 0.0
     },
     "UR": {
       "stat_mult": 2.5,

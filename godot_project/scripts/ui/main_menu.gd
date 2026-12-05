@@ -3,6 +3,7 @@ extends Control
 @onready var aether_label = $MainContainer/TopBar/Margin/HBox/AetherCounter/AetherLabel
 @onready var units_count_label = $MainContainer/TopBar/Margin/HBox/InfoContainer/UnitsLabel
 @onready var hospital_label = $MainContainer/TopBar/Margin/HBox/InfoContainer/HospitalLabel
+@onready var resources_label = $MainContainer/TopBar/Margin/HBox/InfoContainer/ResourcesLabel
 @onready var mode_toggle = $MainContainer/TopBar/Margin/HBox/ModeToggle
 @onready var tab_container = $MainContainer/TabContainer
 
@@ -17,13 +18,6 @@ extends Control
 @onready var gacha_details = $MainContainer/TabContainer/Reclutar/VBox/ResultCard/Margin/VBox/DetailsLabel
 @onready var gacha_stats = $MainContainer/TabContainer/Reclutar/VBox/ResultCard/Margin/VBox/StatsLabel
 
-# Combate UI
-@onready var ally_container = $MainContainer/TabContainer/Escaramuza/VBox/ArenaScroll/Arena/AllySquad
-@onready var enemy_container = $MainContainer/TabContainer/Escaramuza/VBox/ArenaScroll/Arena/EnemySquad
-@onready var combat_log_label = $MainContainer/TabContainer/Escaramuza/VBox/CombatLog
-@onready var combat_status_label = $MainContainer/TabContainer/Escaramuza/VBox/StatusLabel
-@onready var btn_next_round = $MainContainer/TabContainer/Escaramuza/VBox/Actions/BtnNextRound
-@onready var btn_start_combat = $MainContainer/TabContainer/Escaramuza/VBox/Actions/BtnStartCombat
 
 # Cámara de Evaluación UI
 @onready var eval_unit_option = $MainContainer/TabContainer/Evaluacion/VBox/TopSelect/UnitOptionButton
@@ -35,18 +29,7 @@ extends Control
 @onready var eval_ldr_label = $MainContainer/TabContainer/Evaluacion/VBox/Details/Info/LDRLabel
 
 var unit_card_scene = preload("res://scenes/components/unit_card.tscn")
-var current_combat_allies: Array = []
-var current_combat_enemies: Array = []
-var current_combat_log: Array = []
 var eval_unit: Unit = null
-
-const FATE_MESSAGES: Dictionary = {
-	"MILD": " -> %s cae con una HERIDA LEVE (atributos reducidos, se recupera descansando).\n",
-	"SEVERE": " -> ¡%s sufre una HERIDA GRAVE y es trasladado a la enfermería!\n",
-	"TRAUMA": " -> ¡%s sufre un TRAUMA MUTILANTE y requiere cuidados prolongados!\n",
-	"PERMADEATH": " -> ¡%s ha sufrido PERMADEATH!\n",
-	"DEFEATED": " -> %s ha sido abatido.\n",
-}
 
 func _ready():
 	GameManager.aether_changed.connect(_on_aether_changed)
@@ -54,12 +37,18 @@ func _ready():
 	GameManager.hospital_updated.connect(_on_hospital_updated)
 	GameManager.log_added.connect(_on_log_added)
 	GameManager.mode_changed.connect(_on_mode_changed)
+	GameManager.resources_changed.connect(_on_resources_changed)
+	GameManager.siege_alert.connect(_on_siege_alert)
+	tab_container.set_tab_title(tab_container.get_node("Evaluacion").get_index(), "Evaluación")
+	tab_container.set_tab_title(tab_container.get_node("Bitacora").get_index(), "Bitácora")
 	
 	_on_aether_changed(GameManager.aether_energy)
 	_on_roster_updated()
 	_on_hospital_updated()
 	_on_mode_changed(GameManager.online_mode)
 	_refresh_logs()
+	_on_resources_changed()
+	_show_offline_summary.call_deferred()
 
 func _on_aether_changed(new_amount: int):
 	aether_label.text = "Éter: %d" % new_amount
@@ -109,9 +98,15 @@ func _on_hospital_updated():
 		if i < hospitalized.size():
 			var p: Unit = hospitalized[i]
 			var desc = Label.new()
-			var severity = "Trauma Mutilante" if p.injury_severity == "TRAUMA" else "Herida Grave"
-			desc.text = "%s (%s)\nCiclos restantes: %d%s\nGravedad: %s" % [
-				p.name, p.rarity, p.recovery_cycles, "" if i < beds_max else " (en pausa)", severity
+			var item = Unit.INJURY_TREATMENT[p.injury_severity]
+			var note = ""
+			if i >= beds_max:
+				note = "\nEn pausa: sin camilla" + (" (riesgo de muerte en Online)" if GameManager.online_mode else "")
+			elif p.injury_severity == "TRAUMA" and GameManager._workers("SURGEON").is_empty():
+				note = "\nEn pausa: requiere un Cirujano asignado"
+			desc.text = "%s (%s)\n%s — restante: %s\nTratamiento (%s): %s%s" % [
+				p.name, p.rarity, Unit.INJURY_NAMES[p.injury_severity], p.get_recovery_text(),
+				GameManager.RESOURCE_NAMES[item], "aplicado" if p.injury_treated else "sin stock (25% velocidad)", note
 			]
 			desc.add_theme_color_override("font_color", Color(1.0, 0.6, 0.3))
 			vbox.add_child(desc)
@@ -167,70 +162,33 @@ func _show_gacha_result(unit: Unit):
 
 # --- AVANCE DEL CICLO (SANTUARIO) ---
 func _on_btn_advance_cycle_pressed():
-	GameManager.advance_cycle()
+	GameManager.skip_time()
 
-# --- COMBATE / ESCARAMUZA ---
-func _on_btn_start_combat_pressed():
-	current_combat_allies = GameManager.get_active_combat_units().slice(0, 3)
-	if current_combat_allies.is_empty():
-		combat_status_label.text = "No hay unidades listas para el combate (heridas, hospitalizadas o caídas)."
+func _on_resources_changed():
+	resources_label.text = "Comida %d | Hierbas %d | Fluido %d | Mat. %d | Pociones %d" % [
+		GameManager.resources["food"], GameManager.resources["herbs"], GameManager.resources["fluid"],
+		GameManager.resources["materials"], GameManager.resources["potion"]]
+	if GameManager.online_mode:
+		resources_label.text += " | AP %d" % int(GameManager.ap)
+	mode_toggle.disabled = GameManager.combat_in_progress
+
+func _on_siege_alert(text: String):
+	var dlg = AcceptDialog.new()
+	dlg.title = "Alerta de crisis"
+	dlg.dialog_text = text
+	add_child(dlg)
+	dlg.popup_centered()
+
+func _show_offline_summary():
+	if GameManager.pending_summary == "":
 		return
-	
-	current_combat_enemies = GameManager.create_hostiles(current_combat_allies.size())
-	current_combat_log = []
-	_render_combat_arenas()
-	
-	combat_status_label.text = "Escaramuza iniciada (%s): %d Aliados vs %d Hostiles." % [
-		"ONLINE - permadeath activo" if GameManager.online_mode else "Offline",
-		current_combat_allies.size(), current_combat_enemies.size()
-	]
-	combat_log_label.text = "La batalla ha comenzado...\n"
-	btn_next_round.disabled = false
-	btn_start_combat.disabled = true
-	mode_toggle.disabled = true
-	GameManager.combat_in_progress = true
-
-func _on_btn_next_round_pressed():
-	if current_combat_allies.is_empty() or current_combat_enemies.is_empty():
-		return
-		
-	var round_result = GameManager.combat_system.simulate_round(current_combat_allies, current_combat_enemies)
-	current_combat_log.append_array(round_result["log"])
-	
-	var log_str = ""
-	for action in round_result["log"]:
-		log_str += "%s ataca a %s causando %d daño (HP restante: %d).\n" % [
-			action["attacker"], action["defender"], action["damage"], action["defender_hp"]
-		]
-		if action["fatal"]:
-			log_str += FATE_MESSAGES.get(action["fate"], " -> %s ha caído.\n") % action["defender"]
-				
-	combat_log_label.text = log_str + "\n" + combat_log_label.text
-	_render_combat_arenas()
-	
-	if round_result["finished"]:
-		btn_next_round.disabled = true
-		btn_start_combat.disabled = false
-		mode_toggle.disabled = false
-		combat_status_label.text = "Fin del encuentro. Ganador: %s" % round_result["winner"]
-		GameManager.finish_skirmish(current_combat_allies, current_combat_log, round_result["winner"])
-		_render_combat_arenas()
-
-func _render_combat_arenas():
-	for c in ally_container.get_children():
-		c.queue_free()
-	for c in enemy_container.get_children():
-		c.queue_free()
-		
-	for u in current_combat_allies:
-		var card = unit_card_scene.instantiate()
-		ally_container.add_child(card)
-		card.setup(u)
-		
-	for u in current_combat_enemies:
-		var card = unit_card_scene.instantiate()
-		enemy_container.add_child(card)
-		card.setup(u)
+	var dlg = AcceptDialog.new()
+	dlg.title = "Bitácora: resumen de tu ausencia"
+	dlg.dialog_text = GameManager.pending_summary
+	dlg.size = Vector2i(640, 480)
+	add_child(dlg)
+	dlg.popup_centered()
+	GameManager.pending_summary = ""
 
 # --- CÁMARA DE EVALUACIÓN ---
 func _update_eval_options():
@@ -251,7 +209,7 @@ func _on_unit_option_selected(index: int):
 		_show_unit_eval(GameManager.roster[index])
 
 func _on_unit_selected_for_eval(unit: Unit):
-	tab_container.current_tab = 4 # Tab de Evaluación
+	tab_container.current_tab = tab_container.get_node("Evaluacion").get_index()
 	var index = GameManager.roster.find(unit)
 	if index >= 0:
 		eval_unit_option.select(index)

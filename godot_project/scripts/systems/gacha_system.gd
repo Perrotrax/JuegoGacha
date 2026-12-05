@@ -24,12 +24,15 @@ func _init(templates: Dictionary, traits: Array):
 	unit_templates = templates
 	traits_catalog = traits
 
-func recruit_unit(custom_name: String = "") -> Unit:
+func recruit_unit(custom_name: String = "", sr_allowed: bool = true) -> Unit:
 	var rarity_multipliers: Dictionary = unit_templates.get("rarity_multipliers", {})
 	var classes: Dictionary = unit_templates.get("classes", {})
 	
 	# Las UR no se invocan: solo por tameo de jefes o Anomalía del Sistema
 	var chosen_rarity: String = _roll_weighted_rarity(rarity_multipliers)
+	# Las SR están limitadas por la población del Santuario
+	if chosen_rarity == "SR" and not sr_allowed:
+		chosen_rarity = "R"
 	
 	# Seleccionar clase al azar
 	var class_keys = classes.keys()
@@ -96,6 +99,29 @@ func promote(unit: Unit) -> String:
 	var new_rarity: String = PROMOTION_PATH[unit.rarity]
 	_change_rarity(unit, new_rarity)
 	return new_rarity
+
+const BOSS_NAMES: Array = [
+	"Vorgath el Devorador", "Reina Ceniza Ylthra", "Morrigan del Velo", "Kharzul Rompemuros",
+	"El Coloso Hueco", "Sylvane la Plaga", "Draknor Sin Ojos", "Azrael de Hierro"
+]
+
+# Jefe de Zona: entidad única con estadísticas muy superiores
+func create_boss(boss_name: String) -> Unit:
+	var boss = recruit_unit(boss_name)
+	_change_rarity(boss, "UR")
+	boss.set_base_stats(int(boss.max_hp * 1.5), int(boss.atk * 0.7), int(boss.def_stat * 0.8))
+	boss.current_hp = boss.max_hp
+	boss.set_meta("boss", true)
+	return boss
+
+# Tameo completado en la Prisión: el jefe se convierte en una unidad UR irrepetible
+func tame_boss(boss_name: String, boss_class: String) -> Unit:
+	var unit = recruit_unit(boss_name)
+	unit.unit_class = boss_class
+	_change_rarity(unit, "UR")
+	unit.current_hp = unit.max_hp
+	unit.unique = true
+	return unit
 
 func _change_rarity(unit: Unit, new_rarity: String) -> void:
 	var rarities: Dictionary = unit_templates.get("rarity_multipliers", {})
