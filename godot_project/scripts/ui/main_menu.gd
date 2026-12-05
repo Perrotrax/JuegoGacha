@@ -1,8 +1,8 @@
 extends Control
 
-@onready var aether_label = $MainContainer/TopBar/AetherCounter/AetherLabel
-@onready var units_count_label = $MainContainer/TopBar/InfoContainer/UnitsLabel
-@onready var hospital_label = $MainContainer/TopBar/InfoContainer/HospitalLabel
+@onready var aether_label = $MainContainer/TopBar/Margin/HBox/AetherCounter/AetherLabel
+@onready var units_count_label = $MainContainer/TopBar/Margin/HBox/InfoContainer/UnitsLabel
+@onready var hospital_label = $MainContainer/TopBar/Margin/HBox/InfoContainer/HospitalLabel
 @onready var tab_container = $MainContainer/TabContainer
 
 # Vistas
@@ -183,10 +183,9 @@ func _on_btn_next_round_pressed():
 		btn_next_round.disabled = true
 		combat_status_label.text = "Fin del encuentro. Ganador: %s" % round_result["winner"]
 		GameManager.log_event("COMBAT", "Fin de escaramuza. Ganador: %s." % round_result["winner"])
-		# Actualizar hospital si hubo bajas aliadas
-		for ally in current_combat_allies:
-			if ally.status == "HOSPITALIZED":
-				GameManager.admit_to_hospital(ally)
+		if round_result["winner"] == "Tu Escuadra":
+			GameManager.grant_victory_reward()
+		GameManager.hospital_updated.emit()
 		GameManager.roster_updated.emit()
 
 func _render_combat_arenas():

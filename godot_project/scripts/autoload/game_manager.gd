@@ -81,6 +81,11 @@ func advance_cycle():
 	aether_changed.emit(aether_energy)
 	log_event("SANCTUARY", "Ciclo avanzado (+%d Éter). Éter total: %d." % [gained_aether, aether_energy])
 	
+	# Descanso: las unidades activas recuperan HP
+	for u in roster:
+		if u.status == "ACTIVE" and u.current_hp < u.max_hp:
+			u.heal(int(u.max_hp * 0.25))
+
 	# Entrenar unidades activas en LDR
 	for u in roster:
 		if u.status == "ACTIVE" and u.ldr < u.ldr_cap:
@@ -102,6 +107,12 @@ func advance_cycle():
 				
 	hospital_updated.emit()
 	roster_updated.emit()
+
+func grant_victory_reward():
+	var reward = randi_range(30, 50)
+	aether_energy += reward
+	aether_changed.emit(aether_energy)
+	log_event("COMBAT", "¡Victoria! Botín obtenido: +%d Éter." % reward)
 
 func admit_to_hospital(unit: Unit) -> bool:
 	var hospitalized_count = get_hospitalized_units().size()
