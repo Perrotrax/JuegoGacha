@@ -216,8 +216,11 @@ func _process_feats(allies: Array, combat_log: Array):
 func get_active_combat_units() -> Array:
 	return roster.filter(func(u): return u.is_combat_ready())
 
+# Ordenados por llegada: los primeros ingresados conservan su camilla
 func get_hospitalized_units() -> Array:
-	return roster.filter(func(u): return u.status == "HOSPITALIZED")
+	var patients = roster.filter(func(u): return u.status == "HOSPITALIZED")
+	patients.sort_custom(func(a, b): return a.hospital_admitted_at < b.hospital_admitted_at)
+	return patients
 
 func create_hostiles(count: int) -> Array:
 	var hostiles = []

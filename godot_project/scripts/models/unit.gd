@@ -35,6 +35,7 @@ const RARITY_ORDER: Array = ["N", "R", "SR", "SSR", "UR"]
 @export var status: String = "ACTIVE"
 @export var injury_severity: String = "NONE" # NONE, MILD, SEVERE, TRAUMA, FATAL
 @export var recovery_cycles: int = 0
+@export var hospital_admitted_at: int = 0
 
 # Rasgos (Traits)
 @export var traits: Array = []
@@ -77,6 +78,7 @@ func apply_mild_injury() -> void:
 func mark_incapacitated(severity: String = "SEVERE") -> void:
 	status = "HOSPITALIZED"
 	injury_severity = severity
+	hospital_admitted_at = Time.get_ticks_usec()
 	recovery_cycles = randi_range(8, 12) if severity == "TRAUMA" else randi_range(3, 5)
 	status_changed.emit(status)
 
@@ -173,6 +175,7 @@ func to_dict() -> Dictionary:
 		"status": status,
 		"injury_severity": injury_severity,
 		"recovery_cycles": recovery_cycles,
+		"hospital_admitted_at": hospital_admitted_at,
 		"traits": traits
 	}
 
@@ -191,5 +194,6 @@ static func from_dict(data: Dictionary) -> Unit:
 	u.status = data.get("status", "ACTIVE")
 	u.injury_severity = data.get("injury_severity", "NONE")
 	u.recovery_cycles = data.get("recovery_cycles", 0)
+	u.hospital_admitted_at = data.get("hospital_admitted_at", 0)
 	u.traits = data.get("traits", [])
 	return u
