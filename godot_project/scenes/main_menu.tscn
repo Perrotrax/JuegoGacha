@@ -196,20 +196,25 @@ theme_override_font_sizes/font_size = 15
 text = "Pulsa 'Iniciar Escaramuza' para desplegar tu escuadra contra hostiles generados."
 horizontal_alignment = 1
 
-[node name="Arena" type="HBoxContainer" parent="MainContainer/TabContainer/Escaramuza/VBox"]
+[node name="ArenaScroll" type="ScrollContainer" parent="MainContainer/TabContainer/Escaramuza/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Arena" type="HBoxContainer" parent="MainContainer/TabContainer/Escaramuza/VBox/ArenaScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 24
 
-[node name="AllySquad" type="VBoxContainer" parent="MainContainer/TabContainer/Escaramuza/VBox/Arena"]
+[node name="AllySquad" type="VBoxContainer" parent="MainContainer/TabContainer/Escaramuza/VBox/ArenaScroll/Arena"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="VSeparator" type="VSeparator" parent="MainContainer/TabContainer/Escaramuza/VBox/Arena"]
+[node name="VSeparator" type="VSeparator" parent="MainContainer/TabContainer/Escaramuza/VBox/ArenaScroll/Arena"]
 layout_mode = 2
 
-[node name="EnemySquad" type="VBoxContainer" parent="MainContainer/TabContainer/Escaramuza/VBox/Arena"]
+[node name="EnemySquad" type="VBoxContainer" parent="MainContainer/TabContainer/Escaramuza/VBox/ArenaScroll/Arena"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
@@ -230,11 +235,11 @@ layout_mode = 2
 disabled = true
 text = "▶ Ejecutar Ronda"
 
-[node name="CombatLog" type="Label" parent="MainContainer/TabContainer/Escaramuza/VBox"]
-custom_minimum_size = Vector2(0, 90)
+[node name="CombatLog" type="RichTextLabel" parent="MainContainer/TabContainer/Escaramuza/VBox"]
+custom_minimum_size = Vector2(0, 120)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.7, 0.8, 0.8, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_colors/default_color = Color(0.7, 0.8, 0.8, 1)
+theme_override_font_sizes/normal_font_size = 12
 text = "Registro de combate en espera..."
 autowrap_mode = 2
 

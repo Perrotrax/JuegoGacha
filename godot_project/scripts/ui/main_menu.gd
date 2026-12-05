@@ -17,8 +17,8 @@ extends Control
 @onready var gacha_stats = $MainContainer/TabContainer/Reclutar/VBox/ResultCard/Margin/VBox/StatsLabel
 
 # Combate UI
-@onready var ally_container = $MainContainer/TabContainer/Escaramuza/VBox/Arena/AllySquad
-@onready var enemy_container = $MainContainer/TabContainer/Escaramuza/VBox/Arena/EnemySquad
+@onready var ally_container = $MainContainer/TabContainer/Escaramuza/VBox/ArenaScroll/Arena/AllySquad
+@onready var enemy_container = $MainContainer/TabContainer/Escaramuza/VBox/ArenaScroll/Arena/EnemySquad
 @onready var combat_log_label = $MainContainer/TabContainer/Escaramuza/VBox/CombatLog
 @onready var combat_status_label = $MainContainer/TabContainer/Escaramuza/VBox/StatusLabel
 @onready var btn_next_round = $MainContainer/TabContainer/Escaramuza/VBox/Actions/BtnNextRound
