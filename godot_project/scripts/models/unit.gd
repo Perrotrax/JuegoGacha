@@ -63,6 +63,13 @@ const ASSIGNMENTS: Dictionary = {
 @export var feats: int = 0
 @export var unique: bool = false
 @export var necro_cooldown_until: float = 0.0
+@export var is_undead: bool = false
+@export var shadow_owner_id: String = ""
+# Ejército permanente del nigromante (Solo Leveling). No entra en el roster vivo.
+var shadows: Array = []
+
+# Cupo de no-muertos que puede conservar e invocar, según rareza.
+const SHADOW_CAPACITY: Dictionary = {"N": 1, "R": 2, "SR": 3, "SSR": 5, "UR": 8}
 
 # Rasgos (Traits)
 @export var traits: Array = []
@@ -81,6 +88,42 @@ func is_combat_ready() -> bool:
 
 func rarity_rank() -> int:
 	return RARITY_ORDER.find(rarity)
+
+func shadow_capacity() -> int:
+	return int(SHADOW_CAPACITY.get(rarity, 1))
+
+func shadow_slots_free() -> int:
+	return maxi(0, shadow_capacity() - shadows.size())
+
+func shadow_roster_text() -> String:
+	if shadows.is_empty():
+		return "ninguno"
+	var names: PackedStringArray = []
+	for s in shadows:
+		names.append("%s [%s]" % [s.name, s.rarity])
+	return ", ".join(names)
+
+# El cuerpo queda ligado al nigromante: pelea como sombra y ya no es una tropa viva.
+func become_undead(owner_id: String, hp_ratio: float = 0.5) -> void:
+	is_undead = true
+	shadow_owner_id = owner_id
+	status = "ACTIVE"
+	injury_severity = "NONE"
+	recovery_remaining = 0.0
+	injury_treated = false
+	hallway_since = 0.0
+	assignment = "NONE"
+	current_hp = clampi(int(max_hp * hp_ratio), 1, max_hp)
+	hp_changed.emit(current_hp, max_hp)
+	status_changed.emit(status)
+
+func restore_shadow() -> void:
+	status = "ACTIVE"
+	injury_severity = "NONE"
+	recovery_remaining = 0.0
+	injury_treated = false
+	current_hp = max_hp
+	hp_changed.emit(current_hp, max_hp)
 
 # Herida Leve: reducción temporal de atributos
 func get_effective_atk() -> int:
@@ -241,12 +284,15 @@ const SAVED_FIELDS: Array = [
 	"ldr", "ldr_cap", "ldr_xp", "profile_revealed", "status", "injury_severity",
 	"recovery_remaining", "injury_treated", "hospital_admitted_at", "hallway_since",
 	"assignment", "morale", "feats", "unique", "traits", "necro_cooldown_until",
+	"is_undead", "shadow_owner_id",
 ]
 
 func to_dict() -> Dictionary:
 	var d = {}
 	for f in SAVED_FIELDS:
 		d[f] = get(f)
+	if not shadows.is_empty():
+		d["shadows"] = shadows.map(func(s): return s.to_dict())
 	return d
 
 static func from_dict(data: Dictionary) -> Unit:
@@ -257,4 +303,11 @@ static func from_dict(data: Dictionary) -> Unit:
 			if typeof(u.get(f)) == TYPE_INT:
 				value = int(value)
 			u.set(f, value)
+	for sd in data.get("shadows", []):
+		if sd is Dictionary:
+			var shadow = from_dict(sd)
+			shadow.is_undead = true
+			if shadow.shadow_owner_id == "":
+				shadow.shadow_owner_id = u.id
+			u.shadows.append(shadow)
 	return u

@@ -30,6 +30,8 @@ var alerts: Array = []
 var feats: Dictionary = {}
 var falls: Array = [] # {unit, fate}
 var loot: Dictionary = {"aether": 0, "herbs": 0, "fluid": 0}
+var shadows_raised: int = 0
+var shadows_summoned: int = 0
 var potions: int = 0
 var potions_used: int = 0
 var gate_hp: float = 0.0
@@ -109,8 +111,10 @@ func _make_entity(u: Unit, team: String) -> Dictionary:
 		"range": 45.0 if MELEE_CLASSES.has(u.unit_class) else 130.0,
 		"is_boss": false, "is_tower": false, "aoe_cd": 4.0, "alerted": false,
 		"potion_used": false, "target_pos": null, "is_tirano": false, "rebel_timer": 0.0,
-		"special_cd": 1.5, "revives_left": 2 if (team == "A" and u.unit_class == "necromancer") else 0,
-		"revive_fx": 0.0,
+		"special_cd": 0.3 if (team == "A" and u.unit_class == "necromancer" and not u.is_undead) else 1.5,
+		"revives_left": u.shadow_slots_free() if (team == "A" and u.unit_class == "necromancer" and not u.is_undead) else 0,
+		"raise_cap": u.shadow_capacity() if (team == "A" and u.unit_class == "necromancer" and not u.is_undead) else 0,
+		"revive_fx": 0.0, "is_undead": u.is_undead, "shadow_claimed": false,
 	}
 
 # --- Geometría del camino ---
@@ -136,7 +140,10 @@ func squad_units() -> Array:
 	return entities.filter(func(e): return e["team"] == "A" and not e["is_tirano"]).map(func(e): return e["unit"])
 
 func _squad_has_tier(tier: int) -> bool:
-	return active("A").any(func(e): return e["unit"].get_tier_num() >= tier)
+	return active("A").any(func(e): return not _is_undead(e) and e["unit"].get_tier_num() >= tier)
+
+func _is_undead(e: Dictionary) -> bool:
+	return e.get("is_undead", false) or e["unit"].is_undead
 
 func _has_superior() -> bool:
 	return _squad_has_tier(2)
@@ -163,6 +170,57 @@ func deploy_tirano() -> void:
 func command_tirano(target: Vector2) -> void:
 	if tirano != null and tirano["state"] == "FIGHT":
 		tirano["target_pos"] = target
+
+func pending_shadow_count() -> int:
+	var pending = 0
+	for e in entities:
+		if e["team"] != "A" or e["unit"].unit_class != "necromancer" or _is_undead(e):
+			continue
+		if e["state"] not in ["FIGHT", "PANIC", "RETREAT"]:
+			continue
+		for shadow in e["unit"].shadows:
+			if _find_entity(shadow) == null:
+				pending += 1
+	return pending
+
+# El jugador llama a su ejército guardado. No gasta cupos de alzamiento.
+func summon_shadows() -> int:
+	if finished:
+		return 0
+	var count = 0
+	for e in entities.duplicate():
+		if e["team"] != "A" or e["unit"].unit_class != "necromancer" or _is_undead(e):
+			continue
+		if e["state"] not in ["FIGHT", "PANIC", "RETREAT"]:
+			continue
+		var necro: Unit = e["unit"]
+		var i = 0
+		for shadow in necro.shadows:
+			if _find_entity(shadow) != null:
+				continue
+			shadow.restore_shadow()
+			var se = _make_entity(shadow, "A")
+			se["is_undead"] = true
+			se["revives_left"] = 0
+			se["raise_cap"] = 0
+			var ang = i * 0.85
+			se["pos"] = e["pos"] + Vector2(cos(ang), sin(ang)) * 42.0
+			se["slot"] = se["pos"]
+			se["progress"] = e.get("progress", 0.0)
+			entities.append(se)
+			count += 1
+			i += 1
+			shadows_summoned += 1
+			_log("¡ARISE! %s invoca a su no-muerto %s [%s]." % [necro.name, shadow.name, shadow.rarity])
+			if online:
+				alerts.append("¡%s invoca a %s!" % [necro.name, shadow.name])
+	return count
+
+func _find_entity(u: Unit):
+	for e in entities:
+		if e["unit"] == u and e["state"] not in ["GONE"]:
+			return e
+	return null
 
 func arm_blood_shield() -> void:
 	blood_shield_armed = true
@@ -308,6 +366,9 @@ func _update_ally(e: Dictionary, dt: float) -> void:
 					away = Vector2.UP
 				_move_towards(e, e["pos"] + away * 100.0, dt, 1.5)
 				return
+	if _is_undead(e):
+		_update_undead(e, dt)
+		return
 	if u.unit_class == "necromancer" and e["rebel_timer"] <= 0.0:
 		if _try_necromancer_revive(e, dt):
 			return
