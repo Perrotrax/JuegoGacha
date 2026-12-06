@@ -13,6 +13,15 @@ signal unit_selected(unit: Unit)
 
 var current_unit: Unit = null
 
+func _ready():
+	_ignore_mouse_recursive(self)
+
+func _ignore_mouse_recursive(node: Node):
+	for child in node.get_children():
+		if child is Control:
+			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ignore_mouse_recursive(child)
+
 func setup(unit: Unit):
 	current_unit = unit
 	name_label.text = unit.name
@@ -24,16 +33,21 @@ func setup(unit: Unit):
 	hp_bar.value = unit.current_hp
 	hp_label.text = "HP: %d/%d" % [unit.current_hp, unit.max_hp]
 	
-	ldr_bar.max_value = unit.ldr_cap
+	ldr_bar.max_value = unit.ldr_cap if unit.profile_revealed else 100
 	ldr_bar.value = unit.ldr
-	ldr_label.text = "LDR: %d/%d" % [unit.ldr, unit.ldr_cap]
+	ldr_label.text = "LDR: %d/%s" % [unit.ldr, unit.get_ldr_cap_text()]
 	
 	match unit.status:
 		"ACTIVE":
-			status_badge.text = "[ACTIVO]"
-			status_badge.modulate = Color(0.3, 0.9, 0.4)
+			if unit.injury_severity == "MILD":
+				status_badge.text = "[HERIDA LEVE: %s]" % unit.get_recovery_text()
+				status_badge.modulate = Color(1.0, 0.85, 0.3)
+			else:
+				status_badge.text = "[%s]" % ("ACTIVO" if unit.assignment == "NONE" else Unit.ASSIGNMENTS[unit.assignment].to_upper())
+				status_badge.modulate = Color(0.3, 0.9, 0.4)
 		"HOSPITALIZED":
-			status_badge.text = "[HOSPITAL: %d ciclos]" % unit.recovery_cycles
+			var label = "TRAUMA" if unit.injury_severity == "TRAUMA" else "HOSPITAL"
+			status_badge.text = "[%s: %s]" % [label, unit.get_recovery_text()]
 			status_badge.modulate = Color(1.0, 0.6, 0.2)
 		"DEAD":
 			status_badge.text = "[CAÍDO]"
