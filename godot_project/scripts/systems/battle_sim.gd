@@ -34,6 +34,7 @@ var potions: int = 0
 var potions_used: int = 0
 var gate_hp: float = 0.0
 var gate_max: float = 0.0
+var gate_alerted: bool = false
 var blood_shield_armed: bool = false
 var boss_entity = null
 var boss_defeated: bool = false
@@ -107,7 +108,9 @@ func _make_entity(u: Unit, team: String) -> Dictionary:
 		"state": "FIGHT", "cooldown": randf_range(0.2, 1.0), "panic": 0.0, "panic_check": 1.0,
 		"range": 45.0 if MELEE_CLASSES.has(u.unit_class) else 130.0,
 		"is_boss": false, "is_tower": false, "aoe_cd": 4.0, "alerted": false,
-		"potion_used": false, "target_pos": null, "is_tirano": false,
+		"potion_used": false, "target_pos": null, "is_tirano": false, "rebel_timer": 0.0,
+		"special_cd": 1.5, "revives_left": 2 if (team == "A" and u.unit_class == "necromancer") else 0,
+		"revive_fx": 0.0,
 	}
 
 # --- Geometría del camino ---
@@ -188,6 +191,8 @@ func update(dt: float) -> void:
 		_update_waves(dt)
 	_update_aoe(dt)
 	for e in entities.duplicate():
+		if e.get("revive_fx", 0.0) > 0.0:
+			e["revive_fx"] = maxf(0.0, e["revive_fx"] - dt)
 		if e["state"] in ["DOWN", "SAFE", "GONE"]:
 			continue
 		if e["team"] == "A":
@@ -272,6 +277,8 @@ func _update_ally(e: Dictionary, dt: float) -> void:
 			e["state"] = "FIGHT"
 		return
 	e["panic_check"] -= dt
+	if e["rebel_timer"] > 0.0:
+		e["rebel_timer"] = maxf(0.0, e["rebel_timer"] - dt)
 	if e["panic_check"] <= 0.0:
 		e["panic_check"] = 1.0
 		if tier == 1 and not _has_superior() and randf() < 0.10 * (1.2 - u.morale / 100.0):
@@ -279,15 +286,21 @@ func _update_ally(e: Dictionary, dt: float) -> void:
 			e["panic"] = 2.5
 			_log("%s entra en pánico sin un superior presente." % u.name)
 			return
+		var rebel_chance = u.get_trait_effect_total("autonomy_rebellion_chance")
+		if rebel_chance > 0.0 and e["rebel_timer"] <= 0.0 and randf() < rebel_chance * 0.25:
+			e["rebel_timer"] = 4.0
+			_log("%s ignora las órdenes tácticas y carga sin control." % u.name)
 	
 	_manage_potions(e)
-	if _squad_has_tier(4) and float(u.current_hp) / u.max_hp < 0.25 and active("A").size() > 1:
+	var retreat_threshold = 0.30 if u.rarity_rank() >= 3 else 0.25
+	if _squad_has_tier(4) and e["rebel_timer"] <= 0.0 and float(u.current_hp) / u.max_hp < retreat_threshold and active("A").size() > 1:
 		e["state"] = "RETREAT"
 		_log("General de Campo ordena la retirada de %s." % u.name)
 		return
 	
-	# Esquivar ataques de área (la Tropa Ciega los ignora)
-	if tier >= 2 or _squad_has_tier(5):
+	# Esquivar ataques de área (la Tropa Ciega los ignora salvo con Mariscal o Mente Prodigiosa)
+	var can_dodge = tier >= 2 or _squad_has_tier(5) or u.get_trait_effect_total("tactical_iq_bonus") >= 20.0
+	if can_dodge and e["rebel_timer"] <= 0.0:
 		for z in aoe_zones:
 			if e["pos"].distance_to(z["pos"]) <= z["radius"] + 5.0:
 				var away = (e["pos"] - z["pos"]).normalized()
@@ -295,6 +308,9 @@ func _update_ally(e: Dictionary, dt: float) -> void:
 					away = Vector2.UP
 				_move_towards(e, e["pos"] + away * 100.0, dt, 1.5)
 				return
+	if u.unit_class == "necromancer" and e["rebel_timer"] <= 0.0:
+		if _try_necromancer_revive(e, dt):
+			return
 	
 	var target = _nearest(e, "B")
 	if target == null:
@@ -307,20 +323,59 @@ func _update_ally(e: Dictionary, dt: float) -> void:
 	var dist = e["pos"].distance_to(target["pos"])
 	if dist <= e["range"]:
 		_try_attack(e, target, dt)
-	elif tier == 1:
+	elif tier == 1 or e["rebel_timer"] > 0.0:
 		# Camina en línea recta hacia el enemigo
 		_move_towards(e, target["pos"], dt)
 	elif mode == "DEFENSE":
-		# Mantiene su posición defensiva, avanza solo si el enemigo pasa cerca
-		if e["pos"].distance_to(e["slot"]) > 5.0 and dist > e["range"] * 2.0:
+		# Mantiene su posición defensiva, intercepta enemigos que pasen cerca
+		var engage_dist = maxf(135.0, e["range"] * 2.2)
+		if e["pos"].distance_to(e["slot"]) > 5.0 and dist > engage_dist:
 			_move_towards(e, e["slot"], dt)
-		elif dist < e["range"] * 2.0:
+		elif dist <= engage_dist:
 			_move_towards(e, target["pos"], dt)
 	else:
-		e["progress"] = maxf(e["progress"], _closest_progress(e["pos"])) + (40.0 + u.speed * 4.0) * dt
-		_move_towards(e, pos_at(e["progress"]), dt)
+		var raid_engage = maxf(175.0, e["range"] * 1.4)
+		if dist <= raid_engage or e["progress"] >= _path_len:
+			_move_towards(e, target["pos"], dt)
+		else:
+			e["progress"] = maxf(e["progress"], _closest_progress(e["pos"])) + (40.0 + u.speed * 4.0) * dt
+			_move_towards(e, pos_at(e["progress"]), dt)
 	if e["cooldown"] > 0.0:
 		e["cooldown"] -= dt
+
+func _try_necromancer_revive(e: Dictionary, dt: float) -> bool:
+	if e.get("revives_left", 0) <= 0:
+		return false
+	if e["special_cd"] > 0.0:
+		e["special_cd"] = maxf(0.0, e["special_cd"] - dt)
+		return false
+	var fallen = entities.filter(func(o): return o["team"] == "A" and not o["is_tirano"] and o["state"] == "DOWN" and o != e)
+	if fallen.is_empty():
+		return false
+	fallen.sort_custom(func(a, b):
+		var ra = a["unit"].rarity_rank()
+		var rb = b["unit"].rarity_rank()
+		return ra > rb if ra != rb else a["unit"].atk > b["unit"].atk
+	)
+	var target_down: Dictionary = fallen[0]
+	var dist = e["pos"].distance_to(target_down["pos"])
+	if dist > 180.0:
+		_move_towards(e, target_down["pos"], dt, 1.1)
+		return true
+	var caster: Unit = e["unit"]
+	var revived: Unit = target_down["unit"]
+	e["special_cd"] = 10.0
+	e["revives_left"] -= 1
+	e["revive_fx"] = 1.6
+	target_down["state"] = "FIGHT"
+	target_down["panic"] = 0.0
+	target_down["revive_fx"] = 2.0
+	revived.revive(0.5)
+	falls = falls.filter(func(f): return f["unit"] != revived)
+	_log("¡HABILIDAD ESPECIAL! %s (Necromancer) revivió a %s con 50%% HP." % [caster.name, revived.name])
+	if online:
+		alerts.append("¡%s revivió a %s en combate!" % [caster.name, revived.name])
+	return true
 
 func _closest_progress(p: Vector2) -> float:
 	var best = 0.0
@@ -344,7 +399,7 @@ func _manage_potions(e: Dictionary) -> void:
 	var use = false
 	if _squad_has_tier(3):
 		use = ratio < 0.35 # El Oficial Táctico gestiona las pociones del escuadrón
-	elif tier >= 2:
+	elif tier >= 2 or u.get_trait_effect_total("tactical_iq_bonus") >= 20.0:
 		use = ratio < 0.20
 	elif ratio < 0.10 and not e["potion_used"]:
 		e["potion_used"] = true
@@ -363,8 +418,18 @@ func _update_hostile(e: Dictionary, dt: float) -> void:
 			var target = _nearest(e, "A")
 			if target != null:
 				e["aoe_cd"] = 5.0
-				aoe_zones.append({"pos": target["pos"], "radius": 70.0, "timer": 1.2, "damage": u.atk * 1.6, "source": e})
-				_log("%s prepara un ataque de área." % u.name)
+				var predicted = _squad_has_tier(5)
+				aoe_zones.append({
+					"pos": target["pos"], "radius": 70.0,
+					"timer": 2.0 if predicted else 1.2,
+					"damage": u.atk * 1.6, "source": e, "predicted": predicted,
+				})
+				if predicted:
+					_log("Mariscal Absoluto predice el ataque de área de %s." % u.name)
+				else:
+					_log("%s prepara un ataque de área." % u.name)
+				if online and _squad_has_tier(3):
+					alerts.append("¡ALERTA DE CRISIS! %s lanza ataque de área." % u.name)
 	var target = _nearest(e, "A")
 	if target != null and e["pos"].distance_to(target["pos"]) <= e["range"]:
 		_try_attack(e, target, dt)
@@ -379,6 +444,9 @@ func _update_hostile(e: Dictionary, dt: float) -> void:
 			gate_hp = maxf(0.0, gate_hp - dmg)
 			e["state"] = "GONE"
 			_log("%s golpea la puerta del Santuario (-%d). Puerta: %d/%d." % [u.name, dmg, gate_hp, gate_max])
+			if online and not gate_alerted and gate_hp > 0.0 and gate_hp <= gate_max * 0.5 and _squad_has_tier(3):
+				gate_alerted = true
+				alerts.append("¡ALERTA DE CRISIS! La puerta del Santuario está al %d%%." % int(100.0 * gate_hp / gate_max))
 
 func _try_attack(attacker: Dictionary, target, dt: float) -> void:
 	if target == null:
@@ -387,13 +455,18 @@ func _try_attack(attacker: Dictionary, target, dt: float) -> void:
 	if attacker["cooldown"] > 0.0:
 		return
 	var u: Unit = attacker["unit"]
-	attacker["cooldown"] = maxf(0.5, 1.6 - u.speed * 0.04)
+	var react_mult = u.get_trait_effect_mult("reaction_time_mult")
+	attacker["cooldown"] = maxf(0.4, (1.6 - u.speed * 0.04) * react_mult)
 	var dmg = u.get_effective_atk() * randf_range(0.85, 1.15) * float(atk_mods.get(u, 1.0))
+	if attacker["team"] == "A" and target["is_boss"] and _squad_has_tier(5):
+		dmg *= 1.2
 	_apply_damage(attacker, target, int(dmg))
 
 func _apply_damage(attacker: Dictionary, target: Dictionary, raw: int) -> void:
 	var tu: Unit = target["unit"]
 	var au: Unit = attacker["unit"]
+	if target["team"] == "A" and attacker["is_boss"] and _squad_has_tier(5):
+		raw = maxi(1, int(raw * 0.65))
 	if target["team"] == "A" and not target["is_tirano"]:
 		var effective = maxi(1, raw - tu.get_effective_def())
 		if effective >= tu.current_hp:
@@ -425,17 +498,19 @@ func _find_blood_shield(target: Dictionary):
 	var tu: Unit = target["unit"]
 	if tu.rarity_rank() < 2:
 		return null
-	var auto_general = _squad_has_tier(4)
+	var auto_general = _squad_has_tier(4) and tu.rarity_rank() >= 3
 	if not blood_shield_armed and not auto_general:
 		return null
-	for e in active("A"):
-		if e != target and e["unit"].rarity == "N":
-			if blood_shield_armed:
-				blood_shield_armed = false
-			else:
-				_log("El General de Campo aplica un sacrificio calculado.")
-			return e
-	return null
+	var candidates = active("A").filter(func(e): return e != target and e["unit"].rarity == "N")
+	if candidates.is_empty():
+		return null
+	# Prioriza sacrificar la tropa N con menor LDR/valor táctico
+	candidates.sort_custom(func(a, b): return a["unit"].ldr < b["unit"].ldr)
+	if blood_shield_armed:
+		blood_shield_armed = false
+	else:
+		_log("El General de Campo aplica un sacrificio calculado.")
+	return candidates[0]
 
 func _on_ally_down(e: Dictionary, killer: Unit) -> void:
 	var u: Unit = e["unit"]

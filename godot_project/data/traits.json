@@ -10,8 +10,8 @@
   },
   {
     "id": "prodigious_mind",
-    "name": "Mente Prodigiosa",
-    "description": "Incrementa la velocidad de reacción y la toma de decisiones tácticas autónomas.",
+    "name": "Mente Prodigiosa Táctica",
+    "description": "Inicia en LDR = 0, pero gana experiencia de mando a velocidad 3x (+200%) y reacciona más rápido.",
     "effects": {
       "reaction_time_mult": 0.85,
       "tactical_iq_bonus": 20,

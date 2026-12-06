@@ -1,13 +1,19 @@
-[gd_scene load_steps=5 format=3 uid="uid://b5s7m8x4w2q1e"]
+[gd_scene load_steps=6 format=3 uid="uid://b5s7m8x4w2q1e"]
 
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_4n5kd"]
 [ext_resource type="Script" path="res://scripts/ui/battle_panel.gd" id="2_battle"]
 [ext_resource type="Script" path="res://scripts/ui/base_panel.gd" id="3_base"]
+[ext_resource type="Script" path="res://scripts/ui/unit_avatar.gd" id="4_avatar"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_topbar"]
-bg_color = Color(0.09, 0.11, 0.15, 1)
+bg_color = Color(0.085, 0.10, 0.14, 1)
 border_width_bottom = 2
-border_color = Color(0.2, 0.25, 0.35, 1)
+border_color = Color(0.24, 0.29, 0.38, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_crisis"]
+bg_color = Color(0.32, 0.09, 0.09, 0.96)
+border_width_bottom = 2
+border_color = Color(0.9, 0.3, 0.22, 1)
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -28,69 +34,104 @@ grow_vertical = 2
 theme_override_constants/separation = 0
 
 [node name="TopBar" type="PanelContainer" parent="MainContainer"]
-custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_topbar")
 
 [node name="Margin" type="MarginContainer" parent="MainContainer/TopBar"]
 layout_mode = 2
-theme_override_constants/margin_left = 16
+theme_override_constants/margin_left = 14
 theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 16
+theme_override_constants/margin_right = 14
 theme_override_constants/margin_bottom = 8
 
-[node name="HBox" type="HBoxContainer" parent="MainContainer/TopBar/Margin"]
+[node name="VBox" type="VBoxContainer" parent="MainContainer/TopBar/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 6
 
-[node name="Title" type="Label" parent="MainContainer/TopBar/Margin/HBox"]
+[node name="TopRow" type="HBoxContainer" parent="MainContainer/TopBar/Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.9, 0.75, 0.3, 1)
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="MainContainer/TopBar/Margin/VBox/TopRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.76, 0.32, 1)
 theme_override_font_sizes/font_size = 18
-text = "🏛️ PROYECTO SANTUARIO"
+text = "PROYECTO SANTUARIO"
 
-[node name="VSeparator" type="VSeparator" parent="MainContainer/TopBar/Margin/HBox"]
+[node name="VSeparator" type="VSeparator" parent="MainContainer/TopBar/Margin/VBox/TopRow"]
 layout_mode = 2
 
-[node name="AetherCounter" type="HBoxContainer" parent="MainContainer/TopBar/Margin/HBox"]
+[node name="AetherLabel" type="Label" parent="MainContainer/TopBar/Margin/VBox/TopRow"]
 layout_mode = 2
-
-[node name="AetherLabel" type="Label" parent="MainContainer/TopBar/Margin/HBox/AetherCounter"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.4, 0.8, 1, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.4, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 14
 text = "Éter: 150"
 
-[node name="InfoContainer" type="HBoxContainer" parent="MainContainer/TopBar/Margin/HBox"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 20
-
-[node name="UnitsLabel" type="Label" parent="MainContainer/TopBar/Margin/HBox/InfoContainer"]
+[node name="UnitsLabel" type="Label" parent="MainContainer/TopBar/Margin/VBox/TopRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "Tropas: 2 (2 listas)"
+text = "Tropas: 3 (3 listas)"
 
-[node name="HospitalLabel" type="Label" parent="MainContainer/TopBar/Margin/HBox/InfoContainer"]
+[node name="HospitalLabel" type="Label" parent="MainContainer/TopBar/Margin/VBox/TopRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.7, 0.3, 1)
+theme_override_colors/font_color = Color(1, 0.72, 0.35, 1)
 theme_override_font_sizes/font_size = 13
 text = "Hospital: 0/4"
 
-[node name="ResourcesLabel" type="Label" parent="MainContainer/TopBar/Margin/HBox/InfoContainer"]
+[node name="Spacer" type="Control" parent="MainContainer/TopBar/Margin/VBox/TopRow"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "Comida: 0"
+size_flags_horizontal = 3
 
-[node name="ModeToggle" type="CheckButton" parent="MainContainer/TopBar/Margin/HBox"]
+[node name="LiveOpBtn" type="Button" parent="MainContainer/TopBar/Margin/VBox/TopRow"]
+visible = false
+layout_mode = 2
+text = "Operación en curso"
+
+[node name="ModeToggle" type="CheckButton" parent="MainContainer/TopBar/Margin/VBox/TopRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "Modo Offline (Seguro)"
 
-[node name="BtnAdvanceCycle" type="Button" parent="MainContainer/TopBar/Margin/HBox"]
+[node name="BtnAdvanceCycle" type="Button" parent="MainContainer/TopBar/Margin/VBox/TopRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "⏳ Adelantar 15 min"
+text = "Adelantar 15 min"
+
+[node name="ResourceChips" type="HFlowContainer" parent="MainContainer/TopBar/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
+
+[node name="CrisisBanner" type="PanelContainer" parent="MainContainer"]
+visible = false
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_crisis")
+
+[node name="Margin" type="MarginContainer" parent="MainContainer/CrisisBanner"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 6
+
+[node name="HBox" type="HBoxContainer" parent="MainContainer/CrisisBanner/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CrisisLabel" type="Label" parent="MainContainer/CrisisBanner/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.88, 0.84, 1)
+theme_override_font_sizes/font_size = 13
+text = "¡Alerta de crisis!"
+
+[node name="BtnGoMap" type="Button" parent="MainContainer/CrisisBanner/Margin/HBox"]
+layout_mode = 2
+text = "Ir al Mapa"
+
+[node name="BtnDismissCrisis" type="Button" parent="MainContainer/CrisisBanner/Margin/HBox"]
+layout_mode = 2
+text = "Ocultar"
 
 [node name="TabContainer" type="TabContainer" parent="MainContainer"]
 layout_mode = 2
@@ -100,14 +141,42 @@ current_tab = 0
 [node name="Santuario" type="MarginContainer" parent="MainContainer/TabContainer"]
 layout_mode = 2
 theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 16
+theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_bottom = 14
 
-[node name="ScrollContainer" type="ScrollContainer" parent="MainContainer/TabContainer/Santuario"]
+[node name="VBox" type="VBoxContainer" parent="MainContainer/TabContainer/Santuario"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="FilterBar" type="HBoxContainer" parent="MainContainer/TabContainer/Santuario/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FilterButtons" type="HBoxContainer" parent="MainContainer/TabContainer/Santuario/VBox/FilterBar"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Spacer" type="Control" parent="MainContainer/TabContainer/Santuario/VBox/FilterBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HintLabel" type="Label" parent="MainContainer/TabContainer/Santuario/VBox/FilterBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.68, 0.78, 1)
+theme_override_font_sizes/font_size = 12
+text = "Clic en una tarjeta para evaluar | Ordenar:"
+
+[node name="SortOption" type="OptionButton" parent="MainContainer/TabContainer/Santuario/VBox/FilterBar"]
+custom_minimum_size = Vector2(130, 0)
 layout_mode = 2
 
-[node name="UnitsGrid" type="HFlowContainer" parent="MainContainer/TabContainer/Santuario/ScrollContainer"]
+[node name="ScrollContainer" type="ScrollContainer" parent="MainContainer/TabContainer/Santuario/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="UnitsGrid" type="HFlowContainer" parent="MainContainer/TabContainer/Santuario/VBox/ScrollContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 12
@@ -123,51 +192,76 @@ theme_override_constants/margin_bottom = 24
 
 [node name="VBox" type="VBoxContainer" parent="MainContainer/TabContainer/Reclutar"]
 layout_mode = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 16
 
 [node name="GachaTitle" type="Label" parent="MainContainer/TabContainer/Reclutar/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.94, 0.76, 0.32, 1)
+theme_override_font_sizes/font_size = 22
 text = "Portal de Invocación y Resonancia de Anomalías"
 horizontal_alignment = 1
 
 [node name="GachaDesc" type="Label" parent="MainContainer/TabContainer/Reclutar/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.7, 0.75, 0.85, 1)
+theme_override_colors/font_color = Color(0.72, 0.78, 0.88, 1)
 theme_override_font_sizes/font_size = 13
-text = "Invoca nuevos guerreros a tu Santuario (N/R/SR/SSR). Las UR solo surgen por Anomalía del Sistema: 0.001% cuando una tropa N realiza una hazaña."
+text = "Invoca nuevos guerreros al Santuario. Las SSR surgen por Promoción o Eventos; las UR solo mediante Tameo de Jefes en Prisión o Anomalía del Sistema (0.001% en hazañas N)."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="RatesCard" type="PanelContainer" parent="MainContainer/TabContainer/Reclutar/VBox"]
+custom_minimum_size = Vector2(680, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="RatesLabel" type="Label" parent="MainContainer/TabContainer/Reclutar/VBox/RatesCard"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.87, 0.94, 1)
+theme_override_font_sizes/font_size = 13
+text = "Probabilidades: N (63%) · R (28%) · SR (9%) | Capacidad SR: 0/1 · SSR: 0/2"
 horizontal_alignment = 1
 
 [node name="Buttons" type="HBoxContainer" parent="MainContainer/TabContainer/Reclutar/VBox"]
 layout_mode = 2
 alignment = 1
-theme_override_constants/separation = 24
+theme_override_constants/separation = 18
 
 [node name="BtnRecruit" type="Button" parent="MainContainer/TabContainer/Reclutar/VBox/Buttons"]
-custom_minimum_size = Vector2(200, 48)
+custom_minimum_size = Vector2(210, 48)
 layout_mode = 2
 text = "Invocar x1 (50 Éter)"
 
+[node name="BtnRecruit5" type="Button" parent="MainContainer/TabContainer/Reclutar/VBox/Buttons"]
+custom_minimum_size = Vector2(210, 48)
+layout_mode = 2
+text = "Invocar x5 (250 Éter)"
+
 [node name="ResultCard" type="PanelContainer" parent="MainContainer/TabContainer/Reclutar/VBox"]
 visible = false
-custom_minimum_size = Vector2(400, 160)
+custom_minimum_size = Vector2(540, 170)
 layout_mode = 2
 size_flags_horizontal = 4
 
 [node name="Margin" type="MarginContainer" parent="MainContainer/TabContainer/Reclutar/VBox/ResultCard"]
 layout_mode = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
 
 [node name="VBox" type="VBoxContainer" parent="MainContainer/TabContainer/Reclutar/VBox/ResultCard/Margin"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
+[node name="ResultAvatar" type="Control" parent="MainContainer/TabContainer/Reclutar/VBox/ResultCard/Margin/VBox"]
+custom_minimum_size = Vector2(84, 84)
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("4_avatar")
+
 [node name="NameLabel" type="Label" parent="MainContainer/TabContainer/Reclutar/VBox/ResultCard/Margin/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 20
 text = "¡Aiden Rompefilos!"
 horizontal_alignment = 1
 
@@ -181,8 +275,16 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.8, 0.9, 1)
 theme_override_font_sizes/font_size = 13
-text = "HP: 240 | ATK: 24 | DEF: 36 | LDR: 40/65"
+text = "HP: 240 | ATK: 24 | DEF: 36 | LDR: 0/??"
 horizontal_alignment = 1
+
+[node name="MultiResultLabel" type="Label" parent="MainContainer/TabContainer/Reclutar/VBox/ResultCard/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.85, 0.95, 1)
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="Mapa" type="MarginContainer" parent="MainContainer/TabContainer"]
 visible = false
@@ -200,18 +302,33 @@ script = ExtResource("2_battle")
 visible = false
 layout_mode = 2
 theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 16
+theme_override_constants/margin_top = 14
 theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_bottom = 14
 
-[node name="ScrollContainer" type="ScrollContainer" parent="MainContainer/TabContainer/Hospital"]
+[node name="VBox" type="VBoxContainer" parent="MainContainer/TabContainer/Hospital"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HospitalSummary" type="PanelContainer" parent="MainContainer/TabContainer/Hospital/VBox"]
 layout_mode = 2
 
-[node name="BedsGrid" type="HFlowContainer" parent="MainContainer/TabContainer/Hospital/ScrollContainer"]
+[node name="SummaryLabel" type="Label" parent="MainContainer/TabContainer/Hospital/VBox/HospitalSummary"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Enfermería"
+autowrap_mode = 3
+
+[node name="ScrollContainer" type="ScrollContainer" parent="MainContainer/TabContainer/Hospital/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BedsGrid" type="HFlowContainer" parent="MainContainer/TabContainer/Hospital/VBox/ScrollContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/h_separation = 16
-theme_override_constants/v_separation = 16
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 14
 
 [node name="Base" type="MarginContainer" parent="MainContainer/TabContainer"]
 visible = false
@@ -228,14 +345,14 @@ script = ExtResource("3_base")
 [node name="Evaluacion" type="MarginContainer" parent="MainContainer/TabContainer"]
 visible = false
 layout_mode = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
 
 [node name="VBox" type="VBoxContainer" parent="MainContainer/TabContainer/Evaluacion"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14
 
 [node name="TopSelect" type="HBoxContainer" parent="MainContainer/TabContainer/Evaluacion/VBox"]
 layout_mode = 2
@@ -246,67 +363,131 @@ layout_mode = 2
 text = "Seleccionar Unidad:"
 
 [node name="UnitOptionButton" type="OptionButton" parent="MainContainer/TabContainer/Evaluacion/VBox/TopSelect"]
-custom_minimum_size = Vector2(250, 0)
+custom_minimum_size = Vector2(280, 0)
 layout_mode = 2
 
 [node name="BtnAnalyze" type="Button" parent="MainContainer/TabContainer/Evaluacion/VBox/TopSelect"]
 layout_mode = 2
 text = "Analizar perfil genético (10 Éter)"
 
-[node name="Details" type="PanelContainer" parent="MainContainer/TabContainer/Evaluacion/VBox"]
+[node name="BtnRevive" type="Button" parent="MainContainer/TabContainer/Evaluacion/VBox/TopSelect"]
+visible = false
+layout_mode = 2
+text = "Revivir NPC (Necromancer)"
+
+[node name="DetailsGrid" type="HBoxContainer" parent="MainContainer/TabContainer/Evaluacion/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/separation = 14
 
-[node name="Info" type="VBoxContainer" parent="MainContainer/TabContainer/Evaluacion/VBox/Details"]
+[node name="ProfileCard" type="PanelContainer" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid"]
 layout_mode = 2
-theme_override_constants/separation = 12
+size_flags_horizontal = 3
 
-[node name="NameLabel" type="Label" parent="MainContainer/TabContainer/Evaluacion/VBox/Details/Info"]
+[node name="Info" type="VBoxContainer" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/ProfileCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderRow" type="HBoxContainer" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/ProfileCard/Info"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="EvalAvatar" type="Control" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/ProfileCard/Info/HeaderRow"]
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+script = ExtResource("4_avatar")
+
+[node name="TitleCol" type="VBoxContainer" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/ProfileCard/Info/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+theme_override_constants/separation = 6
+
+[node name="NameLabel" type="Label" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/ProfileCard/Info/HeaderRow/TitleCol"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "Aiden Rompefilos"
 
-[node name="ClassLabel" type="Label" parent="MainContainer/TabContainer/Evaluacion/VBox/Details/Info"]
+[node name="ClassLabel" type="Label" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/ProfileCard/Info/HeaderRow/TitleCol"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.65, 0.7, 0.8, 1)
+theme_override_colors/font_color = Color(0.68, 0.74, 0.84, 1)
 theme_override_font_sizes/font_size = 14
 text = "Clase: Guardian | Rareza: SSR | Estado: ACTIVO"
 
-[node name="HSeparator" type="HSeparator" parent="MainContainer/TabContainer/Evaluacion/VBox/Details/Info"]
+[node name="HSeparator" type="HSeparator" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/ProfileCard/Info"]
 layout_mode = 2
 
-[node name="StatsLabel" type="Label" parent="MainContainer/TabContainer/Evaluacion/VBox/Details/Info"]
+[node name="StatsLabel" type="Label" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/ProfileCard/Info"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "HP: 240 | ATK: 24 | DEF: 36 | VEL: 8"
 
-[node name="LDRLabel" type="Label" parent="MainContainer/TabContainer/Evaluacion/VBox/Details/Info"]
+[node name="MetaLabel" type="Label" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/ProfileCard/Info"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.8, 0.7, 1, 1)
-theme_override_font_sizes/font_size = 14
-text = "Liderazgo (LDR): 35/50 (Oficial Táctico - Tier 3)"
+theme_override_colors/font_color = Color(0.75, 0.82, 0.9, 1)
+theme_override_font_sizes/font_size = 13
+autowrap_mode = 3
 
-[node name="TraitsLabel" type="Label" parent="MainContainer/TabContainer/Evaluacion/VBox/Details/Info"]
+[node name="TacticalCard" type="PanelContainer" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.7, 0.9, 0.7, 1)
+size_flags_horizontal = 3
+
+[node name="Info" type="VBoxContainer" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/TacticalCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="LDRLabel" type="Label" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/TacticalCard/Info"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.74, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "Liderazgo (LDR): 0/??"
+
+[node name="LDRBar" type="ProgressBar" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/TacticalCard/Info"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+show_percentage = false
+
+[node name="TierDescLabel" type="Label" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/TacticalCard/Info"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.78, 0.88, 1)
+theme_override_font_sizes/font_size = 13
+autowrap_mode = 3
+
+[node name="HSeparator" type="HSeparator" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/TacticalCard/Info"]
+layout_mode = 2
+
+[node name="TraitsLabel" type="Label" parent="MainContainer/TabContainer/Evaluacion/VBox/DetailsGrid/TacticalCard/Info"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.92, 0.74, 1)
 theme_override_font_sizes/font_size = 13
 text = "Rasgos de Nacimiento: ..."
+autowrap_mode = 3
 
 [node name="Bitacora" type="MarginContainer" parent="MainContainer/TabContainer"]
 visible = false
 layout_mode = 2
 theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 16
+theme_override_constants/margin_top = 14
 theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_bottom = 14
 
-[node name="LogTextEdit" type="TextEdit" parent="MainContainer/TabContainer/Bitacora"]
+[node name="VBox" type="VBoxContainer" parent="MainContainer/TabContainer/Bitacora"]
 layout_mode = 2
-editable = false
-wrap_mode = 1
+theme_override_constants/separation = 10
 
-[connection signal="pressed" from="MainContainer/TopBar/Margin/HBox/BtnAdvanceCycle" to="." method="_on_btn_advance_cycle_pressed"]
+[node name="LogFilterBar" type="HBoxContainer" parent="MainContainer/TabContainer/Bitacora/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="LogRichText" type="RichTextLabel" parent="MainContainer/TabContainer/Bitacora/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+scroll_following = true
+
+[connection signal="pressed" from="MainContainer/TopBar/Margin/VBox/TopRow/BtnAdvanceCycle" to="." method="_on_btn_advance_cycle_pressed"]
+[connection signal="toggled" from="MainContainer/TopBar/Margin/VBox/TopRow/ModeToggle" to="." method="_on_mode_toggle_toggled"]
 [connection signal="pressed" from="MainContainer/TabContainer/Reclutar/VBox/Buttons/BtnRecruit" to="." method="_on_btn_recruit_pressed"]
+[connection signal="pressed" from="MainContainer/TabContainer/Reclutar/VBox/Buttons/BtnRecruit5" to="." method="_on_btn_recruit_5_pressed"]
 [connection signal="item_selected" from="MainContainer/TabContainer/Evaluacion/VBox/TopSelect/UnitOptionButton" to="." method="_on_unit_option_selected"]
-[connection signal="toggled" from="MainContainer/TopBar/Margin/HBox/ModeToggle" to="." method="_on_mode_toggle_toggled"]
 [connection signal="pressed" from="MainContainer/TabContainer/Evaluacion/VBox/TopSelect/BtnAnalyze" to="." method="_on_btn_analyze_pressed"]

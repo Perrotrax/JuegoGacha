@@ -18,14 +18,15 @@ func get_relation(a: Unit, b: Unit) -> Dictionary:
 func get_type(a: Unit, b: Unit) -> String:
 	return get_relation(a, b)["type"]
 
-# Devuelve [texto, categoría] si el encuentro genera un evento para la Bitácora
-func interact(a: Unit, b: Unit) -> String:
+# Devuelve texto si el encuentro genera un evento para la Bitácora
+func interact(a: Unit, b: Unit, workshop_supervised: bool = false) -> String:
 	var key = _key(a, b)
 	var rel: Dictionary = relations.get(key, {"affinity": 0, "type": "NEUTRAL"}).duplicate()
 	var old_type: String = rel["type"]
 	var event_text = ""
 	var roll = randf()
-	if a.assignment == b.assignment and a.assignment == "WORKSHOP" and roll < 0.35:
+	var workshop_clash = 0.10 if workshop_supervised else 0.35
+	if a.assignment == b.assignment and a.assignment == "WORKSHOP" and roll < workshop_clash:
 		rel["affinity"] -= randi_range(8, 15)
 		event_text = "%s y %s discutieron en el taller por las herramientas." % [a.name, b.name]
 	elif roll < 0.25:
@@ -89,6 +90,7 @@ func on_death(unit: Unit, roster: Array) -> Array:
 	var affected = []
 	for other in roster:
 		if other != unit and other.is_alive() and get_type(unit, other) in ["FRIEND", "ROMANCE"]:
-			other.morale = maxf(0.0, other.morale - 25.0)
+			var decay_mult = maxf(0.2, 1.0 - other.get_trait_effect_total("morale_decay_reduction"))
+			other.morale = maxf(0.0, other.morale - 25.0 * decay_mult)
 			affected.append(other)
 	return affected

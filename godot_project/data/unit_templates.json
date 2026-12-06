@@ -87,6 +87,14 @@
       "base_ldr": 40,
       "speed": 16,
       "role": "Support/Tactical"
+    },
+    "singularidad": {
+      "base_hp": 110,
+      "base_atk": 38,
+      "base_def": 16,
+      "base_ldr": 50,
+      "speed": 16,
+      "role": "Anomalía Única"
     }
   },
   "rarity_multipliers": {

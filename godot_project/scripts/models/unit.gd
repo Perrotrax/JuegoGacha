@@ -62,6 +62,7 @@ const ASSIGNMENTS: Dictionary = {
 @export var morale: float = 60.0
 @export var feats: int = 0
 @export var unique: bool = false
+@export var necro_cooldown_until: float = 0.0
 
 # Rasgos (Traits)
 @export var traits: Array = []
@@ -83,9 +84,7 @@ func rarity_rank() -> int:
 
 # Herida Leve: reducción temporal de atributos
 func get_effective_atk() -> int:
-	var mult = 1.0
-	for t in traits:
-		mult *= float(t.get("effects", {}).get("attack_power_mult", 1.0))
+	var mult = get_trait_effect_mult("attack_power_mult")
 	var value = int(atk * mult)
 	return int(value * 0.8) if injury_severity == "MILD" else value
 
@@ -134,6 +133,16 @@ func mark_dead() -> void:
 	assignment = "NONE"
 	status_changed.emit(status)
 
+func revive(hp_ratio: float = 0.5) -> void:
+	status = "ACTIVE"
+	injury_severity = "NONE"
+	recovery_remaining = 0.0
+	injury_treated = false
+	hallway_since = 0.0
+	current_hp = clampi(int(max_hp * hp_ratio), 1, max_hp)
+	hp_changed.emit(current_hp, max_hp)
+	status_changed.emit(status)
+
 func get_recovery_text() -> String:
 	var secs = int(ceil(recovery_remaining))
 	if secs >= 3600:
@@ -154,14 +163,17 @@ func get_trait_effect_total(key: String) -> float:
 		total += float(t.get("effects", {}).get(key, 0.0))
 	return total
 
+func get_trait_effect_mult(key: String) -> float:
+	var mult: float = 1.0
+	for t in traits:
+		mult *= float(t.get("effects", {}).get(key, 1.0))
+	return mult
+
 func has_trait(trait_id: String) -> bool:
 	return traits.any(func(t): return t.get("id", "") == trait_id)
 
 func get_ldr_gain_multiplier() -> float:
-	var mult: float = 1.0
-	for t in traits:
-		mult *= float(t.get("effects", {}).get("ldr_gain_multiplier", 1.0))
-	return mult
+	return get_trait_effect_mult("ldr_gain_multiplier")
 
 # Devuelve los puntos de LDR ganados
 func gain_ldr_xp(amount: float) -> int:
@@ -228,7 +240,7 @@ const SAVED_FIELDS: Array = [
 	"id", "name", "unit_class", "rarity", "max_hp", "current_hp", "atk", "def_stat", "speed",
 	"ldr", "ldr_cap", "ldr_xp", "profile_revealed", "status", "injury_severity",
 	"recovery_remaining", "injury_treated", "hospital_admitted_at", "hallway_since",
-	"assignment", "morale", "feats", "unique", "traits",
+	"assignment", "morale", "feats", "unique", "traits", "necro_cooldown_until",
 ]
 
 func to_dict() -> Dictionary:

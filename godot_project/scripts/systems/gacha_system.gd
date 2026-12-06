@@ -34,8 +34,8 @@ func recruit_unit(custom_name: String = "", sr_allowed: bool = true) -> Unit:
 	if chosen_rarity == "SR" and not sr_allowed:
 		chosen_rarity = "R"
 	
-	# Seleccionar clase al azar
-	var class_keys = classes.keys()
+	# Seleccionar clase al azar (excluyendo la clase exclusiva de Anomalía UR)
+	var class_keys = classes.keys().filter(func(c): return c != "singularidad")
 	var chosen_class = class_keys[randi() % class_keys.size()]
 	var class_data: Dictionary = classes[chosen_class]
 	var rarity_data: Dictionary = rarity_multipliers.get(chosen_rarity, {"stat_mult": 1.0, "max_traits": 1})
@@ -88,8 +88,9 @@ func roll_ldr_cap() -> int:
 func try_anomaly(unit: Unit) -> bool:
 	if unit.rarity != "N" or randf() >= ANOMALY_CHANCE:
 		return false
-	_change_rarity(unit, "UR")
 	unit.unit_class = "singularidad"
+	_change_rarity(unit, "UR")
+	unit.unique = true
 	return true
 
 # Promoción basada en hazañas. Devuelve la nueva rareza o "" si no aplica
@@ -117,7 +118,10 @@ func create_boss(boss_name: String) -> Unit:
 # Tameo completado en la Prisión: el jefe se convierte en una unidad UR irrepetible
 func tame_boss(boss_name: String, boss_class: String) -> Unit:
 	var unit = recruit_unit(boss_name)
-	unit.unit_class = boss_class
+	var classes: Dictionary = unit_templates.get("classes", {})
+	if classes.has(boss_class):
+		unit.unit_class = boss_class
+		unit.speed = int(classes[boss_class].get("speed", unit.speed))
 	_change_rarity(unit, "UR")
 	unit.current_hp = unit.max_hp
 	unit.unique = true
@@ -132,6 +136,8 @@ func _change_rarity(unit: Unit, new_rarity: String) -> void:
 		int(class_data.get("base_atk", 15) * mult),
 		int(class_data.get("base_def", 10) * mult)
 	)
+	if class_data.has("speed"):
+		unit.speed = int(class_data["speed"])
 	unit.rarity = new_rarity
 
 func _roll_weighted_rarity(rarities: Dictionary) -> String:
