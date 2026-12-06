@@ -2,6 +2,7 @@ extends VBoxContainer
 
 const UITheme = preload("res://scripts/ui/ui_theme.gd")
 const BattleView = preload("res://scripts/ui/battle_view.gd")
+const UnitAvatar = preload("res://scripts/ui/unit_avatar.gd")
 
 # Pestaña Mapa: preparación de escuadra, combate en tiempo real e intervenciones Online
 
@@ -24,6 +25,11 @@ var alert_label: Label
 var log_text: RichTextLabel
 var status_label: Label
 var _toggles: Dictionary = {}
+var squad_modal: PopupPanel
+var squad_modal_list: VBoxContainer
+var squad_modal_count: Label
+var squad_modal_confirm: Button
+var _modal_toggles: Dictionary = {}
 var _shown_alerts: int = 0
 var _shown_logs: int = 0
 
@@ -80,6 +86,12 @@ func _ready():
 	clear_btn.text = "Limpiar selección"
 	clear_btn.pressed.connect(_on_clear_squad)
 	sq_head.add_child(clear_btn)
+
+	var choose_btn = Button.new()
+	choose_btn.text = "Elegir escuadra"
+	UITheme.apply_button_accent(choose_btn, Color(0.16, 0.28, 0.38), Color(0.4, 0.75, 0.95))
+	choose_btn.pressed.connect(_open_squad_modal)
+	sq_head.add_child(choose_btn)
 
 	var squad_scroll = ScrollContainer.new()
 	squad_scroll.custom_minimum_size = Vector2(0, 42)
@@ -173,6 +185,8 @@ func _ready():
 	log_text.scroll_following = true
 	right_col.add_child(log_text)
 
+	_create_squad_modal()
+
 	GameManager.roster_updated.connect(_refresh_squad)
 	GameManager.mode_changed.connect(func(_o): _refresh_controls())
 	GameManager.operation_updated.connect(_on_operation_updated)
@@ -189,6 +203,171 @@ func _make_button(parent: Node, text: String, kind: String, bg: Color, border: C
 	parent.add_child(b)
 	return b
 
+# Puntuación enfocada en supervivencia y rendimiento real, no solo en ATK.
+func _combat_score(u: Unit) -> int:
+	var hp_percent = int(100.0 * float(u.current_hp) / maxf(1.0, u.max_hp))
+	return u.rarity_rank() * 1000000 + u.get_tier_num() * 100000 + u.get_effective_atk() * 1000 + u.get_effective_def() * 300 + u.speed * 150 + int(u.morale) * 50 + hp_percent * 50
+
+func _ranked_combat_units() -> Array:
+	var units = GameManager.get_active_combat_units()
+	units.sort_custom(func(a, b):
+		var score_a = _combat_score(a)
+		var score_b = _combat_score(b)
+		return score_a > score_b if score_a != score_b else a.name < b.name
+	)
+	return units
+
+func _create_squad_modal() -> void:
+	squad_modal = PopupPanel.new()
+	squad_modal.exclusive = true
+	squad_modal.custom_minimum_size = Vector2(760, 560)
+	squad_modal.add_theme_stylebox_override("panel", UITheme.make_style(UITheme.BG_SURFACE, Color(0.42, 0.65, 0.82), 10, 2, 0, 0))
+	add_child(squad_modal)
+
+	var margin = MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	squad_modal.add_child(margin)
+	var content = VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	margin.add_child(content)
+
+	var header = HBoxContainer.new()
+	content.add_child(header)
+	var title = Label.new()
+	title.text = "Elegir escuadra de combate"
+	title.add_theme_color_override("font_color", UITheme.GOLD)
+	title.add_theme_font_size_override("font_size", 18)
+	header.add_child(title)
+	squad_modal_count = Label.new()
+	squad_modal_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	squad_modal_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	header.add_child(squad_modal_count)
+
+	var hint = Label.new()
+	hint.text = "Las tropas se ordenan por rareza, liderazgo, ataque, defensa, velocidad, moral y vida actual."
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
+	content.add_child(hint)
+
+	var scroll = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(scroll)
+	squad_modal_list = VBoxContainer.new()
+	squad_modal_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	squad_modal_list.add_theme_constant_override("separation", 6)
+	scroll.add_child(squad_modal_list)
+
+	var actions = HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_END
+	actions.add_theme_constant_override("separation", 8)
+	content.add_child(actions)
+	var recommended = Button.new()
+	recommended.text = "Usar los 4 mejores"
+	recommended.pressed.connect(_select_recommended_squad)
+	actions.add_child(recommended)
+	var clear = Button.new()
+	clear.text = "Limpiar"
+	clear.pressed.connect(_on_clear_squad)
+	actions.add_child(clear)
+	squad_modal_confirm = Button.new()
+	squad_modal_confirm.text = "Confirmar escuadra"
+	UITheme.apply_button_accent(squad_modal_confirm, Color(0.16, 0.34, 0.22), Color(0.38, 0.85, 0.52))
+	squad_modal_confirm.pressed.connect(func(): squad_modal.hide())
+	actions.add_child(squad_modal_confirm)
+
+func _open_squad_modal() -> void:
+	if GameManager.active_sim != null:
+		return
+	_populate_squad_modal()
+	squad_modal.popup_centered(Vector2i(760, 560))
+
+func _populate_squad_modal() -> void:
+	if squad_modal_list == null:
+		return
+	for child in squad_modal_list.get_children():
+		child.queue_free()
+	_modal_toggles = {}
+	var units = _ranked_combat_units()
+	for index in range(units.size()):
+		var u: Unit = units[index]
+		var selected = _toggles.has(u) and is_instance_valid(_toggles[u]) and _toggles[u].button_pressed
+		var panel = PanelContainer.new()
+		var border = u.get_rarity_color() if selected else UITheme.BORDER_SUBTLE
+		var background = Color(0.14, 0.19, 0.24) if selected else UITheme.BG_ELEVATED
+		panel.add_theme_stylebox_override("panel", UITheme.make_style(background, border, 7, 2 if selected else 1, 8, 6))
+		squad_modal_list.add_child(panel)
+		var row = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		panel.add_child(row)
+		var avatar = UnitAvatar.new()
+		avatar.custom_minimum_size = Vector2(46, 46)
+		avatar.set_unit(u)
+		row.add_child(avatar)
+		var info = VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 1)
+		row.add_child(info)
+		var name_label = Label.new()
+		name_label.text = "#%d  %s  [%s · %s]" % [index + 1, u.name, u.rarity, u.get_ldr_tier()["name"]]
+		name_label.add_theme_color_override("font_color", u.get_rarity_color())
+		info.add_child(name_label)
+		var stats = Label.new()
+		stats.text = "ATK %d · DEF %d · VEL %d · HP %d/%d · Moral %d%% · Puntuación %d" % [u.get_effective_atk(), u.get_effective_def(), u.speed, u.current_hp, u.max_hp, int(u.morale), _combat_score(u)]
+		stats.add_theme_color_override("font_color", UITheme.TEXT_MUTED)
+		stats.add_theme_font_size_override("font_size", 12)
+		info.add_child(stats)
+		var select = Button.new()
+		select.toggle_mode = true
+		select.button_pressed = selected
+		select.text = "Seleccionada" if selected else "Seleccionar"
+		select.custom_minimum_size = Vector2(105, 0)
+		select.toggled.connect(func(pressed): _toggle_unit(u, select, pressed))
+		row.add_child(select)
+		_modal_toggles[u] = select
+	_update_modal_count()
+
+func _toggle_unit(u: Unit, source: Button, pressed: bool) -> void:
+	var compact = _toggles.get(u, null)
+	# El botón compacto ya cuenta la pulsación; el de la ventana todavía no.
+	var selection_limit_reached = _selected_count() > 4 if source == compact else _selected_count() >= 4
+	if pressed and selection_limit_reached:
+		source.set_pressed_no_signal(false)
+		source.text = "Máximo: 4"
+		_update_modal_count("Máximo de cuatro tropas.")
+		return
+	if is_instance_valid(compact) and compact != source:
+		compact.set_pressed_no_signal(pressed)
+		_style_squad_button(compact, u, pressed)
+	var modal = _modal_toggles.get(u, null)
+	if is_instance_valid(modal) and modal != source:
+		modal.set_pressed_no_signal(pressed)
+		modal.text = "Seleccionada" if pressed else "Seleccionar"
+	if source == modal:
+		source.text = "Seleccionada" if pressed else "Seleccionar"
+	_update_squad_header()
+	_update_modal_count()
+
+func _update_modal_count(message: String = "") -> void:
+	if squad_modal_count == null:
+		return
+	var suffix = " · " + message if message != "" else ""
+	squad_modal_count.text = "%d / 4 seleccionadas%s" % [_selected_count(), suffix]
+	squad_modal_confirm.disabled = _selected_count() == 0
+
+func _select_recommended_squad() -> void:
+	var recommended = _ranked_combat_units().slice(0, 4)
+	for u in _toggles:
+		var pressed = recommended.has(u)
+		_toggles[u].set_pressed_no_signal(pressed)
+		_style_squad_button(_toggles[u], u, pressed)
+	_update_squad_header()
+	_populate_squad_modal()
+
 func _refresh_squad():
 	if GameManager.active_sim != null:
 		return
@@ -199,21 +378,18 @@ func _refresh_squad():
 		if is_instance_valid(_toggles[u]) and _toggles[u].button_pressed:
 			old_pressed[u] = true
 	_toggles = {}
-	for u in GameManager.get_active_combat_units():
+	for u in _ranked_combat_units():
 		var btn = Button.new()
 		btn.toggle_mode = true
 		btn.button_pressed = old_pressed.has(u)
-		btn.text = "%s [%s] LDR %d" % [u.name, u.rarity, u.ldr]
+		btn.text = "%s [%s] · Poder %d" % [u.name, u.rarity, _combat_score(u)]
 		_style_squad_button(btn, u, btn.button_pressed)
-		btn.toggled.connect(func(pressed):
-			if pressed and _selected_count() > 4:
-				btn.set_pressed_no_signal(false)
-			_style_squad_button(btn, u, btn.button_pressed)
-			_update_squad_header()
-		)
+		btn.toggled.connect(func(pressed): _toggle_unit(u, btn, pressed))
 		squad_box.add_child(btn)
 		_toggles[u] = btn
 	_update_squad_header()
+	if squad_modal != null and squad_modal.visible:
+		_populate_squad_modal()
 
 func _style_squad_button(btn: Button, u: Unit, pressed: bool) -> void:
 	var r_col = u.get_rarity_color()
@@ -231,7 +407,7 @@ func _selected_count() -> int:
 
 func _update_squad_header():
 	var n = _selected_count()
-	squad_header_label.text = "Escuadra seleccionada: %d/4" % n if n > 0 else "Escuadra (máx. 4). Sin selección: las 4 tropas listas más fuertes."
+	squad_header_label.text = "Escuadra seleccionada: %d/4 · lista ordenada por poder total" % n if n > 0 else "Escuadra (máx. 4). Abre el selector para elegir las tropas recomendadas."
 
 func _on_clear_squad():
 	for u in _toggles:
@@ -239,6 +415,8 @@ func _on_clear_squad():
 			_toggles[u].set_pressed_no_signal(false)
 			_style_squad_button(_toggles[u], u, false)
 	_update_squad_header()
+	if squad_modal != null and squad_modal.visible:
+		_populate_squad_modal()
 
 func _selected_squad() -> Array:
 	var squad = []
@@ -246,8 +424,8 @@ func _selected_squad() -> Array:
 		if is_instance_valid(_toggles[u]) and _toggles[u].button_pressed and u.is_combat_ready():
 			squad.append(u)
 	if squad.is_empty():
-		squad = GameManager.get_active_combat_units()
-		squad.sort_custom(func(a, b): return a.atk > b.atk)
+		squad = _ranked_combat_units()
+	squad.sort_custom(func(a, b): return _combat_score(a) > _combat_score(b))
 	return squad.slice(0, 4)
 
 func _on_start():

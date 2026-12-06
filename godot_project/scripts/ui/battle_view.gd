@@ -7,8 +7,10 @@ const UnitAvatar = preload("res://scripts/ui/unit_avatar.gd")
 var sim: BattleSim = null
 
 func _ready():
-	custom_minimum_size = Vector2(420, 220)
+	# Mantiene una zona de mapa usable incluso cuando la interfaz queda estrecha.
+	custom_minimum_size = Vector2(500, 260)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	clip_contents = true
 
 func _scale() -> float:
 	return minf(size.x / BattleSim.MAP_SIZE.x, size.y / BattleSim.MAP_SIZE.y)
@@ -28,8 +30,14 @@ func _process(_delta):
 	queue_redraw()
 
 func _gui_input(event):
-	if sim != null and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		sim.command_tirano(_to_world(event.position))
+	if sim == null or sim.tirano == null:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		# No conviertas el margen de letterboxing en una orden de movimiento.
+		var map_rect = Rect2(_offset(), BattleSim.MAP_SIZE * _scale())
+		if map_rect.has_point(event.position):
+			sim.command_tirano(_to_world(event.position))
+			accept_event()
 
 func _draw():
 	var s = _scale()

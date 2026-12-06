@@ -456,10 +456,15 @@ func reveal_profile(unit: Unit) -> bool:
 
 # --- Base: construcción, asignaciones y alquimia ---
 func building_cost(id: String) -> Dictionary:
+	if not BUILDINGS.has(id):
+		return {}
 	var lvl = int(buildings.get(id, 0))
 	return {"aether": BUILDINGS[id]["aether"] * (lvl + 1), "materials": BUILDINGS[id]["materials"] * (lvl + 1)}
 
 func build_or_upgrade(id: String) -> bool:
+	if not BUILDINGS.has(id):
+		log_event("BASE", "Módulo de construcción desconocido: %s." % id)
+		return false
 	var cost = building_cost(id)
 	if resources["aether"] < cost["aether"] or resources["materials"] < cost["materials"]:
 		log_event("BASE", "Recursos insuficientes para %s (%d Éter, %d materiales)." % [BUILDINGS[id]["name"], cost["aether"], cost["materials"]])
@@ -472,7 +477,9 @@ func build_or_upgrade(id: String) -> bool:
 	return true
 
 func assign(unit: Unit, job: String) -> bool:
-	if not unit.is_alive() or not Unit.ASSIGNMENTS.has(job):
+	if unit == null or unit.status != "ACTIVE" or not Unit.ASSIGNMENTS.has(job):
+		if unit != null and unit.status != "ACTIVE":
+			log_event("BASE", "%s no puede recibir una asignación mientras está %s." % [unit.name, Unit.INJURY_NAMES.get(unit.injury_severity, unit.status).to_lower()])
 		return false
 	if job == "ACADEMY" and buildings["academy"] <= 0:
 		log_event("BASE", "Construye la Academia Militar antes de enviar estudiantes.")
@@ -487,6 +494,9 @@ func assign(unit: Unit, job: String) -> bool:
 	return true
 
 func craft(recipe_id: String) -> bool:
+	if not RECIPES.has(recipe_id):
+		log_event("ALCHEMY", "Receta desconocida: %s." % recipe_id)
+		return false
 	if buildings["lab"] <= 0:
 		log_event("ALCHEMY", "Construye el Laboratorio de Alquimia primero.")
 		return false
@@ -662,6 +672,9 @@ func resolve_fall(unit: Unit, squad: Array) -> String:
 
 func use_intervention(sim: BattleSim, kind: String) -> bool:
 	if not online_mode or sim == null or sim.finished:
+		return false
+	if not INTERVENTION_COST.has(kind):
+		log_event("COMBAT", "Intervención desconocida: %s." % kind)
 		return false
 	var cost = INTERVENTION_COST[kind]
 	if ap < cost:
